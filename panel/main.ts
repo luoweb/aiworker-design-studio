@@ -13,9 +13,12 @@
 // Picked elements become chat references (`host.attach`): a Cmd/Ctrl-click in
 // the live Chrome window is the pick gesture. The live view is a real headful
 // Chrome window the local service opens; this page only opens it, raises it and
-// reads its state. English-only copy by requirement.
-import { type GuestSessionsSnapshot, type HostReadyContext } from '@openchamber/sdk';
-import { applyHostReady } from '@openchamber/sdk/ui';
+// reads its state. UI copy follows the host locale: Chinese and English are
+// bundled, other locales fall back to English.
+import { type GuestSessionsSnapshot, type HostReadyContext } from '@aiworker/sdk';
+import { applyHostReady } from '@aiworker/sdk/ui';
+
+import { applyHostLocale, translate } from './i18n.ts';
 
 import {
   ATTACH_NEEDS_URL,
@@ -282,7 +285,7 @@ const DROP_PATH_MESSAGE = 'Paste an accessible file path using + → File path. 
 function announceReference(message: string): void {
   if (!referenceLiveEl) return;
   referenceLiveEl.textContent = '';
-  queueMicrotask(() => { if (referenceLiveEl) referenceLiveEl.textContent = message; });
+  queueMicrotask(() => { if (referenceLiveEl) referenceLiveEl.textContent = translate(message); });
 }
 
 /** Invalidate work from a closed menu or an already submitted/reset draft. */
@@ -325,14 +328,14 @@ let chatUnsubscribes: Array<() => void> = [];
 function q<T extends HTMLElement>(tag: string, cls?: string, text?: string): T {
   const node = document.createElement(tag) as T;
   if (cls) node.className = cls;
-  if (text) node.textContent = text;
+  if (text) node.textContent = translate(text);
   return node;
 }
 
 function option(value: string, label: string): HTMLOptionElement {
   const node = q<HTMLOptionElement>('option');
   node.value = value;
-  node.textContent = label;
+  node.textContent = translate(label);
   return node;
 }
 
@@ -344,10 +347,16 @@ function option(value: string, label: string): HTMLOptionElement {
  */
 let lastStatus = '';
 function setStatus(message: string, kind: 'info' | 'error' | 'warn' = 'info'): void {
+  const localized = translate(message);
   if (kind === 'info') return;
-  if (message === lastStatus) return;
-  lastStatus = message;
-  void host.toast({ kind: kind === 'error' ? 'error' : 'info', message });
+  if (localized === lastStatus) return;
+  lastStatus = localized;
+  void toast({ kind: kind === 'error' ? 'error' : 'info', message: localized });
+}
+
+/** Every toast goes through this seam so its copy follows the host locale. */
+function toast(options: Parameters<typeof host.toast>[0]): ReturnType<typeof host.toast> {
+  return host.toast({ ...options, message: translate(options.message) });
 }
 
 // ---- last-known URL (per project) ----
@@ -512,7 +521,7 @@ async function resolveDesignCommand(args: string): Promise<null | Awaited<Return
   const parsed = parseDesignArgs(args);
   if (!parsed.on) {
     await toggleMode(false);
-    await host.toast({ kind: 'info', message: 'Design Mode is off.' });
+    await toast({ kind: 'info', message: 'Design Mode is off.' });
     return null;
   }
   // `/design <description>` in a project with no config yet scaffolds the project
@@ -523,7 +532,7 @@ async function resolveDesignCommand(args: string): Promise<null | Awaited<Return
     if (pageTarget().kind === 'needs-project') {
       state.pageError = NEEDS_PROJECT_MESSAGE;
       rerender();
-      await host.toast({ kind: 'error', message: NEEDS_PROJECT_MESSAGE });
+      await toast({ kind: 'error', message: NEEDS_PROJECT_MESSAGE });
       return null;
     }
     if (state.directory && !projectReady(state.config)) {
@@ -584,10 +593,10 @@ async function startDesignSession(spec: DesignSessionSpec): Promise<boolean> {
     if (!result.sessionId || result.sent !== 'sent') {
       const failure = 'failure' in result ? result.failure : undefined;
       const message = result.sent === 'no-model'
-        ? 'The design brief was not sent. Choose a model in OpenChamber, then try again. Your draft is unchanged.'
+        ? 'The design brief was not sent. Choose a model in AiWorker, then try again. Your draft is unchanged.'
         : `The design brief was not sent (${result.sent}${failure ? `: ${failure}` : ''}). Your draft is unchanged; try again.`;
       state.pageError = message;
-      await host.toast({ kind: 'error', message });
+      await toast({ kind: 'error', message });
       return false;
     }
     // Delivery consumes this draft before ancillary work can fail. A toast or
@@ -615,7 +624,7 @@ async function startDesignSession(spec: DesignSessionSpec): Promise<boolean> {
       /* the session still works without the plugin */
     }
     try {
-      await host.toast({ kind: 'success', message: 'Design session started — its controls are in Work Status.' });
+      await toast({ kind: 'success', message: 'Design session started — its controls are in Work Status.' });
     } catch {
       /* Notification transport is not session-delivery failure. */
     }
@@ -629,7 +638,7 @@ async function startDesignSession(spec: DesignSessionSpec): Promise<boolean> {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     state.pageError = message;
-    await host.toast({ kind: 'error', message: `Could not start session: ${message}` });
+    await toast({ kind: 'error', message: `Could not start session: ${message}` });
     return false;
   } finally {
     state.pageBusy = false;
@@ -686,10 +695,10 @@ async function prepareProject(spec: DesignBriefSpec, target: ResolvedTarget): Pr
     result = { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
   if (!result.ok) {
-    await host.toast({ kind: 'error', message: result.error });
+    await toast({ kind: 'error', message: result.error });
     return { config: target.config, url: target.config?.url ?? '', scaffolded: false, failed: true, error: result.error };
   }
-  await host.toast({ kind: 'success', message: `Project scaffolded at ${result.url}` });
+  await toast({ kind: 'success', message: `Project scaffolded at ${result.url}` });
   // The scaffold wrote `.design-studio.json`; read it back so the session prompt
   // takes the "project exists" branch instead of asking the agent to scaffold.
   let config = target.config;
@@ -736,7 +745,7 @@ async function scaffoldCurrentProject(spec: DesignBriefSpec): Promise<boolean> {
   if (target.kind === 'needs-project') {
     state.pageError = NEEDS_PROJECT_MESSAGE;
     rerender();
-    await host.toast({ kind: 'error', message: NEEDS_PROJECT_MESSAGE });
+    await toast({ kind: 'error', message: NEEDS_PROJECT_MESSAGE });
     return false;
   }
   state.pageError = '';
@@ -791,7 +800,7 @@ async function startNewDesign(): Promise<void> {
     if (target.kind === 'needs-project') {
       state.pageError = NEEDS_PROJECT_MESSAGE;
       rerender();
-      await host.toast({ kind: 'error', message: NEEDS_PROJECT_MESSAGE });
+      await toast({ kind: 'error', message: NEEDS_PROJECT_MESSAGE });
       return;
     }
     const prep = await prepareProject(spec, target);
@@ -814,7 +823,7 @@ async function startNewDesign(): Promise<void> {
     });
   } catch (error) {
     state.pageError = `Could not start session: ${error instanceof Error ? error.message : String(error)}`;
-    await host.toast({ kind: 'error', message: state.pageError });
+    await toast({ kind: 'error', message: state.pageError });
   } finally {
     state.pageBusy = false;
     rerender();
@@ -829,9 +838,9 @@ async function startNewDesign(): Promise<void> {
 async function addToChat(pick: TrackedPick): Promise<void> {
   try {
     await host.attach(buildAttachPayload(pick, pick.seq, pick.url, pick.pickedAt));
-    await host.toast({ kind: 'success', message: 'Reference added to the chat composer.' });
+    await toast({ kind: 'success', message: 'Reference added to the chat composer.' });
   } catch (error) {
-    await host.toast({ kind: 'error', message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
+    await toast({ kind: 'error', message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
   }
 }
 
@@ -873,7 +882,7 @@ async function openProjectWindow(
 ): Promise<void> {
   const decision = decideProjectOpen(config, dir);
   if (decision.kind === 'message') {
-    if (notify) await host.toast({ kind: 'error', message: decision.message });
+    if (notify) await toast({ kind: 'error', message: decision.message });
     return;
   }
   // Mark the open in flight so a /state poll cannot read the not-yet-open window
@@ -947,7 +956,7 @@ async function openCurrentProjectWindow(notify: boolean): Promise<void> {
   try {
     const resolved = await resolveOpenUrl();
     if (!resolved) {
-      if (notify) await host.toast({ kind: 'error', message: NO_PROJECT_URL_MESSAGE });
+      if (notify) await toast({ kind: 'error', message: NO_PROJECT_URL_MESSAGE });
       return;
     }
     await openProjectWindow({ url: resolved.url }, resolved.dir, notify);
@@ -1220,7 +1229,7 @@ function announceServer(message: string): void {
   serverAnnouncements.push(message);
   if (!serverAnnounceEl) return;
   serverAnnounceEl.textContent = '';
-  queueMicrotask(() => { if (serverAnnounceEl) serverAnnounceEl.textContent = message; });
+  queueMicrotask(() => { if (serverAnnounceEl) serverAnnounceEl.textContent = translate(message); });
 }
 
 /** Whether the frame's focus sits on `el` or inside it. */
@@ -1334,7 +1343,7 @@ function renderServerControl(): void {
     stateClass = 'is-stopped';
   }
   serverBtn.classList.add(stateClass);
-  serverBtn.title = state.serverPending
+  serverBtn.title = translate(state.serverPending
     ? 'Working…'
     : state.serverError
       ? 'Preview dev server error — click to retry'
@@ -1342,7 +1351,7 @@ function renderServerControl(): void {
         ? 'Checking the preview dev server…'
         : state.serverStatus
           ? 'Stop preview dev server'
-          : 'Start preview dev server';
+          : 'Start preview dev server');
   serverBtn.setAttribute('aria-label', serverBtn.title);
   const icon = q('span', 'ds-server-icon');
   serverBtn.replaceChildren(icon);
@@ -1823,7 +1832,7 @@ function updateComposerState(): void {
     sendEl.classList.toggle('ready', ready);
     sendEl.classList.toggle('busy', state.pageBusy);
     sendEl.setAttribute('aria-busy', String(state.pageBusy));
-    sendEl.title = state.pageBusy ? 'Starting the design session…' : referencePending ? 'Wait for the reference to finish checking' : 'Start the design session';
+    sendEl.title = translate(state.pageBusy ? 'Starting the design session…' : referencePending ? 'Wait for the reference to finish checking' : 'Start the design session');
   }
   if (accentFillEl) {
     const progress = Math.min(1, state.prompt.trim().length / 140);
@@ -1982,7 +1991,7 @@ function focusPendingTrigger(): void {
 function renderHero(): HTMLElement {
   const hero = q('header', 'ds-hero');
   const title = q('h1', 'ds-hero-title');
-  title.append(document.createTextNode("Let's create "));
+  title.append(document.createTextNode(translate("Let's create ")));
   title.append(q('span', 'ds-hero-type', PAGE_TYPE_LABELS[state.pageType]));
   hero.append(title);
   hero.append(q('p', 'ds-hero-sub', 'Good work starts here'));
@@ -2046,7 +2055,7 @@ function renderComposer(): HTMLElement {
   area.rows = 3;
   area.placeholder = 'Describe the design you want…';
   area.value = state.prompt;
-  area.setAttribute('aria-label', 'Design brief');
+  area.setAttribute('aria-label', translate('Design brief'));
   area.disabled = state.pageBusy;
   area.addEventListener('input', () => {
     state.prompt = area.value;
@@ -2066,10 +2075,10 @@ function renderComposer(): HTMLElement {
   const plus = q<HTMLButtonElement>('button', 'ds-plus ds-menu-trigger');
   plus.dataset.overlayTrigger = 'attach';
   plus.append(svgIcon('<path d="M12 5v14"/><path d="M5 12h14"/>'));
-  plus.title = 'Add a reference';
-  plus.setAttribute('aria-label', 'Add a reference');
+  plus.title = translate('Add a reference');
+  plus.setAttribute('aria-label', translate('Add a reference'));
   plus.disabled = state.pageBusy || pageTarget().kind !== 'project';
-  if (pageTarget().kind !== 'project') plus.title = 'Register or select a project to add references';
+  if (pageTarget().kind !== 'project') plus.title = translate('Register or select a project to add references');
   plus.setAttribute('aria-expanded', String(state.attachMenuOpen));
   plus.addEventListener('click', () => toggleMenu('attach'));
   const attachAnchor = anchoredPopover({
@@ -2088,8 +2097,8 @@ function renderComposer(): HTMLElement {
   designSystem.append(designSystemIcon());
   designSystem.append(q('span', 'ds-chip-label', designSystemLabel(state.pageDesignSystemId)));
   designSystem.append(svgIcon('<path d="M6 9l6 6 6-6"/>', 14));
-  designSystem.title = 'Choose a design system';
-  designSystem.setAttribute('aria-label', `Design system: ${designSystemLabel(state.pageDesignSystemId)}`);
+  designSystem.title = translate('Choose a design system');
+  designSystem.setAttribute('aria-label', translate(`Design system: ${translate(designSystemLabel(state.pageDesignSystemId))}`));
   designSystem.disabled = state.pageBusy;
   designSystem.addEventListener('click', () => toggleMenu('ds'));
 
@@ -2097,8 +2106,8 @@ function renderComposer(): HTMLElement {
   chip.dataset.overlayTrigger = 'type';
   chip.append(q('span', 'ds-chip-label', PAGE_TYPE_LABELS[state.pageType]));
   chip.append(svgIcon('<path d="M6 9l6 6 6-6"/>', 14));
-  chip.title = 'Choose the design type';
-  chip.setAttribute('aria-label', 'Choose the design type');
+  chip.title = translate('Choose the design type');
+  chip.setAttribute('aria-label', translate('Choose the design type'));
   chip.disabled = state.pageBusy;
   chip.addEventListener('click', () => toggleMenu('type'));
 
@@ -2106,8 +2115,8 @@ function renderComposer(): HTMLElement {
 
   const send = q<HTMLButtonElement>('button', 'ds-send');
   send.append(svgIcon('<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>', 20));
-  send.title = 'Start the design session';
-  send.setAttribute('aria-label', 'Start the design session');
+  send.title = translate('Start the design session');
+  send.setAttribute('aria-label', translate('Start the design session'));
   send.addEventListener('click', () => {
     if (canSend()) void startNewDesign();
   });
@@ -2161,7 +2170,7 @@ function referenceDisplayLabel(reference: DraftReference): string {
 /** One wrapping row; full canonical identity is available without a tooltip. */
 function renderReferenceDraft(): HTMLElement {
   const list = q('ul', 'ds-reference-list');
-  list.setAttribute('aria-label', 'References included with this design brief');
+  list.setAttribute('aria-label', translate('References included with this design brief'));
   list.hidden = state.references.length === 0;
   for (const reference of state.references) {
     const item = q('li', 'ds-reference-chip');
@@ -2170,16 +2179,16 @@ function renderReferenceDraft(): HTMLElement {
       : '<path d="M14 2H6v20h12V6z"/><path d="M14 2v6h6"/>', 14));
     const details = q<HTMLDetailsElement>('details', 'ds-reference-details');
     const summary = q('summary');
-    summary.setAttribute('aria-label', `${reference.path}; source: ${reference.sourceDirectory}. Show full path`);
+    summary.setAttribute('aria-label', translate(`${reference.path}; source: ${reference.sourceDirectory}. Show full path`));
     const label = q('span', 'ds-reference-label', referenceDisplayLabel(reference));
-    label.title = `${reference.path}\nSource: ${reference.sourceDirectory}`;
+    label.title = translate(`${reference.path}\nSource: ${reference.sourceDirectory}`);
     summary.append(label);
     details.append(summary, q('span', 'ds-reference-path', reference.path), q('span', 'ds-reference-source', `Source: ${reference.sourceDirectory}`));
     const remove = q<HTMLButtonElement>('button', 'ds-reference-remove');
     remove.type = 'button';
     remove.dataset.referenceId = reference.id;
-    remove.setAttribute('aria-label', `Remove ${reference.path}`);
-    remove.title = `Remove ${reference.path}`;
+    remove.setAttribute('aria-label', translate(`Remove ${reference.path}`));
+    remove.title = translate(`Remove ${reference.path}`);
     remove.disabled = state.pageBusy;
     remove.append(svgIcon('<path d="m6 6 12 12M18 6 6 18"/>', 14));
     remove.addEventListener('click', () => removePageReference(reference.id));
@@ -2211,7 +2220,7 @@ function renderTypeMenu(): HTMLElement {
   const panel = q('div', 'ds-ds-panel ds-type-panel');
   const list = q('div', 'ds-ds-list ds-type-list');
   list.setAttribute('role', 'listbox');
-  list.setAttribute('aria-label', 'Design types');
+  list.setAttribute('aria-label', translate('Design types'));
   for (const type of DESIGN_TYPES) {
     const on = type === state.pageType;
     const item = q<HTMLButtonElement>('button', `ds-menu-item${on ? ' on' : ''}`);
@@ -2303,15 +2312,15 @@ export async function attachProjectReference(): Promise<void> {
   }
   const url = projectHttpUrl(project.config);
   if (!url) {
-    await host.toast({ kind: 'error', message: ATTACH_NEEDS_URL });
+    await toast({ kind: 'error', message: ATTACH_NEEDS_URL });
     return;
   }
   try {
     const chip = projectReferenceChip({ projectId: project.projectId, dir: project.dir, name: project.name, url });
     await host.attach(chip);
-    await host.toast({ kind: 'success', message: 'Project reference added to the composer.' });
+    await toast({ kind: 'success', message: 'Project reference added to the composer.' });
   } catch (error) {
-    await host.toast({ kind: 'error', message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
+    await toast({ kind: 'error', message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
   }
 }
 
@@ -2372,15 +2381,15 @@ export async function attachProjectPath(path: string): Promise<void> {
   }
   const url = projectHttpUrl(project.config);
   if (!url) {
-    await host.toast({ kind: 'error', message: ATTACH_NEEDS_URL });
+    await toast({ kind: 'error', message: ATTACH_NEEDS_URL });
     return;
   }
   try {
     const chip = fileReferenceChip({ path, url });
     await host.attach(chip);
-    await host.toast({ kind: 'success', message: 'File reference added to the composer.' });
+    await toast({ kind: 'success', message: 'File reference added to the composer.' });
   } catch (error) {
-    await host.toast({ kind: 'error', message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
+    await toast({ kind: 'error', message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
   }
 }
 
@@ -2427,7 +2436,7 @@ export async function attachDroppedFiles(event: DragEvent): Promise<void> {
   const files = Array.from(event.dataTransfer?.files ?? []);
   if (files.length === 0) return;
   announceReference(DROP_PATH_MESSAGE);
-  await host.toast({ kind: 'info', message: DROP_PATH_MESSAGE });
+  await toast({ kind: 'info', message: DROP_PATH_MESSAGE });
 }
 
 // ---- references ----
@@ -2462,7 +2471,7 @@ function renderAttachPanel(): HTMLElement {
 
   const list = q('div', 'ds-ds-list ds-attach-list');
   list.setAttribute('role', 'group');
-  list.setAttribute('aria-label', 'Add a reference');
+  list.setAttribute('aria-label', translate('Add a reference'));
   const projectHint = usable ? (project.dir || project.name) : 'Register or select a project to add references.';
   list.append(
     attachOption('Reference the project', projectHint, !usable || referencePending || state.pageBusy, () => {
@@ -2494,7 +2503,7 @@ function renderAttachPanel(): HTMLElement {
     const add = q<HTMLButtonElement>('button', 'ds-attach-paste-add', 'Add');
     add.type = 'submit';
     add.disabled = referencePending || state.pageBusy || !attachPathDraft.trim();
-    add.textContent = referencePending ? 'Checking…' : 'Add';
+    add.textContent = translate(referencePending ? 'Checking…' : 'Add');
     form.append(label, add);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -2512,7 +2521,7 @@ function renderAttachPanel(): HTMLElement {
       if (!input.value.trim() && input.value.length > 0) {
         referenceError = 'Paste a project-relative or full file path.';
         input.setAttribute('aria-invalid', 'true');
-        feedback.textContent = referenceError;
+        feedback.textContent = translate(referenceError);
         feedback.classList.add('error');
       }
     });
@@ -2598,11 +2607,11 @@ function renderDesignSystemPanel(): HTMLElement {
   const search = q<HTMLInputElement>('input', 'ds-ds-search');
   search.type = 'search';
   search.placeholder = 'Search design systems';
-  search.setAttribute('aria-label', 'Search design systems');
+  search.setAttribute('aria-label', translate('Search design systems'));
   search.value = dsQuery;
   const create = q<HTMLButtonElement>('button', 'ds-ds-create', '+ Create');
-  create.title = 'Custom design systems are not available yet';
-  create.setAttribute('aria-label', 'Create a design system');
+  create.title = translate('Custom design systems are not available yet');
+  create.setAttribute('aria-label', translate('Create a design system'));
   create.disabled = true;
   toolbar.append(search, create);
 
@@ -2610,7 +2619,7 @@ function renderDesignSystemPanel(): HTMLElement {
   const body = q('div', 'ds-ds-body');
   const list = q('div', 'ds-ds-list');
   list.setAttribute('role', 'listbox');
-  list.setAttribute('aria-label', 'Design systems');
+  list.setAttribute('aria-label', translate('Design systems'));
   const detail = q('div', 'ds-ds-detail');
   body.append(list, detail);
 
@@ -2706,7 +2715,7 @@ function renderDirRow(): HTMLElement {
   trigger.append(q('span', 'ds-dir-label', 'Working directory'));
   trigger.append(q('span', 'ds-dir-value', currentDirLabel()));
   trigger.append(svgIcon('<path d="M6 9l6 6 6-6"/>', 16));
-  trigger.setAttribute('aria-label', 'Choose the working directory');
+  trigger.setAttribute('aria-label', translate('Choose the working directory'));
   trigger.addEventListener('click', () => toggleMenu('dir'));
   row.append(trigger);
   // When the frame's directory belongs to no registered project, say so here —
@@ -2857,7 +2866,7 @@ function renderDesignSection(): HTMLElement {
   // While a project is selected, the one calm reset lives in the heading.
   if (state.projectFilter) {
     const showAll = q<HTMLButtonElement>('button', 'ds-section-reset', 'Show all');
-    showAll.title = 'Show every design project and chat';
+    showAll.title = translate('Show every design project and chat');
     showAll.addEventListener('click', () => {
       state.projectFilter = null;
       rerender();
@@ -2910,7 +2919,7 @@ function renderProjectRow(row: ProjectRow): HTMLElement {
   const ready = projectReady(row.config);
   const item = q('div', 'ds-list-row');
   const open = q<HTMLButtonElement>('button', 'ds-list-open');
-  open.setAttribute('aria-label', `Show the design sessions in ${row.name}`);
+  open.setAttribute('aria-label', translate(`Show the design sessions in ${row.name}`));
   open.append(rowIcon(PROJECT_ROW_ICON));
   const main = q('div', 'ds-list-main');
   const titleLine = q('div', 'ds-list-title');
@@ -2928,8 +2937,8 @@ function renderProjectRow(row: ProjectRow): HTMLElement {
   // Preview is offered only for a project with a url — it can do what it says.
   if (ready) {
     const preview = q<HTMLButtonElement>('button', 'ds-list-preview', 'Preview');
-    preview.title = `Open the ${row.name} preview`;
-    preview.setAttribute('aria-label', `Open the ${row.name} preview`);
+    preview.title = translate(`Open the ${row.name} preview`);
+    preview.setAttribute('aria-label', translate(`Open the ${row.name} preview`));
     preview.addEventListener('click', () => void previewProject(row));
     item.append(preview);
   }
@@ -2964,7 +2973,7 @@ function scrollDesignSectionIntoView(): void {
 async function previewProject(row: ProjectRow): Promise<void> {
   const url = row.config?.url?.trim();
   if (!url) {
-    await host.toast({ kind: 'error', message: NO_PROJECT_URL_MESSAGE });
+    await toast({ kind: 'error', message: NO_PROJECT_URL_MESSAGE });
     return;
   }
   await openProjectWindow({ url }, row.directory, true);
@@ -2979,7 +2988,7 @@ function renderChatRow(row: DesignChatRow): HTMLElement {
   const ready = projectReady(row.config);
   const item = q('div', 'ds-list-row');
   const open = q<HTMLButtonElement>('button', 'ds-list-open');
-  open.setAttribute('aria-label', `Open the design chat ${row.title} in ${row.projectName}`);
+  open.setAttribute('aria-label', translate(`Open the design chat ${row.title} in ${row.projectName}`));
   open.append(rowIcon(CHAT_ROW_ICON));
   const main = q('div', 'ds-list-main');
   const titleLine = q('div', 'ds-list-title');
@@ -3006,7 +3015,7 @@ async function openDesignChat(row: DesignChatRow): Promise<void> {
   try {
     await host.openSession(row.sessionId);
   } catch (error) {
-    await host.toast({ kind: 'error', message: `Could not open the design chat: ${error instanceof Error ? error.message : String(error)}` });
+    await toast({ kind: 'error', message: `Could not open the design chat: ${error instanceof Error ? error.message : String(error)}` });
     return;
   }
   const url = row.config?.url?.trim();
@@ -3021,7 +3030,7 @@ async function openDesignChat(row: DesignChatRow): Promise<void> {
  */
 function renderWindowStatus(): void {
   if (hintEl) {
-    hintEl.textContent = PICK_HINT;
+    hintEl.textContent = translate(PICK_HINT);
     hintEl.classList.toggle('active', pickHintActive(state));
     hintEl.classList.toggle('idle', !pickHintActive(state));
   }
@@ -3037,11 +3046,11 @@ function renderWindowStatus(): void {
 function renderSessionStatus(): void {
   if (!sessionLineEl) return;
   if (!projectReady(state.config)) {
-    sessionLineEl.textContent = NO_PROJECT_CONFIG_MESSAGE;
+    sessionLineEl.textContent = translate(NO_PROJECT_CONFIG_MESSAGE);
     sessionLineEl.classList.add('off');
     return;
   }
-  sessionLineEl.textContent = designSessionStatus({ modeOn: state.mode.on, configUrl: state.config?.url ?? null });
+  sessionLineEl.textContent = translate(designSessionStatus({ modeOn: state.mode.on, configUrl: state.config?.url ?? null }));
   sessionLineEl.classList.toggle('off', !state.mode.on);
 }
 
@@ -3124,8 +3133,8 @@ async function poll(): Promise<void> {
 /** Cheap text update, safe to call from the poll loop. */
 function renderModeUi(): void {
   if (modeToggleBtn) {
-    modeToggleBtn.textContent = state.mode.on ? 'Design Mode: ON' : 'Design Mode: OFF';
-    modeToggleBtn.title = state.mode.on ? 'Design Mode is on — click to turn it off' : 'Design Mode is off — click to turn it on';
+    modeToggleBtn.textContent = translate(state.mode.on ? 'Design Mode: ON' : 'Design Mode: OFF');
+    modeToggleBtn.title = translate(state.mode.on ? 'Design Mode is on — click to turn it off' : 'Design Mode is off — click to turn it on');
     modeToggleBtn.classList.toggle('on', state.mode.on);
   }
   renderSessionStatus();
@@ -3316,12 +3325,27 @@ async function main(): Promise<void> {
 
   let started = false;
   host.onReady((context: HostReadyContext) => {
+    // AiWorker re-sends `ready` when its language changes. Repaint every label
+    // so the whole UI follows the host without a reload.
+    const localeChanged = applyHostLocale(context.locale);
     applyHostReady(context, document.documentElement);
     state.surface = context.surface;
     state.directory = context.directory;
     state.sessionId = context.session?.id ?? null;
     state.resolveAllowed = context.surface === 'panel' || context.surface === 'page';
-    if (started) return;
+    if (started) {
+      if (localeChanged) {
+        if (state.surface === 'panel') {
+          root.replaceChildren();
+          build(root);
+        } else {
+          renderRow();
+          renderModeUi();
+          rerender();
+        }
+      }
+      return;
+    }
     started = true;
     build(root);
     setStatus('Loading…');

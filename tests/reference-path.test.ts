@@ -100,7 +100,7 @@ test('source service exposes authenticated POST /reference validation without a 
     const port = address.port;
     await new Promise<void>((resolve) => probe.close(() => resolve()));
     const child = spawn(process.execPath, [new URL('../service/main.ts', import.meta.url).pathname], {
-      env: { ...process.env, OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: 'reference-test' },
+      env: { ...process.env, AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: 'reference-test' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let output = '';

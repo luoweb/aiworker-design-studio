@@ -13,6 +13,7 @@ test('private viewer serves only its capability HTML with exact Host/method and 
     assert.match(response.headers.get('content-security-policy') ?? '', /script-src 'sha256-/);
     assert.match(response.headers.get('content-security-policy') ?? '', /frame-src http: https:/);
     assert.equal(response.headers.get('access-control-allow-origin'),null);
+    assert.doesNotMatch(html,/AIWORKER_SERVICE_TOKEN/);
     assert.doesNotMatch(html,/OPENCHAMBER_SERVICE_TOKEN/);
     assert.equal((await fetch(server.url,{method:'POST'})).status,405);
     assert.equal((await fetch(new URL('/config',server.url))).status,404);

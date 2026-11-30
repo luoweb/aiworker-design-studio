@@ -4,11 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-import { parseManifestJson } from '@openchamber/sdk/schemas';
+import { parseManifestJson } from '@aiworker/sdk/schemas';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-test('package.json carries a valid OpenChamber manifest', async () => {
+test('package.json carries a valid AiWorker manifest', async () => {
   const json = await readFile(path.join(root, 'package.json'), 'utf8');
   const result = parseManifestJson(json) as { ok: boolean; error?: string; manifest?: unknown };
   assert.equal(result.ok, true, `manifest rejected: ${result.error ?? 'unknown'}`);
@@ -20,7 +20,8 @@ test('package.json carries a valid OpenChamber manifest', async () => {
 // still require a shared `service.surface` we do not have, so they stay absent.
 test('declared entries match the shipped files: panel row, page, command and status section', async () => {
   const json = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')) as {
-    openchamber: {
+    aiworker: {
+      engines?: { aiworker?: string };
       contributes: {
         panel: { id: string; name?: string; icon?: string; entry?: string; dock?: string; size?: number };
         page?: unknown;
@@ -28,11 +29,13 @@ test('declared entries match the shipped files: panel row, page, command and sta
         capabilities?: string[];
         commands?: { name: string; description?: string }[];
         statusSection?: { entry?: string; title?: string; requiresProject?: boolean; defaultExpanded?: boolean; height?: number };
-        service?: { entry: string; runtime: string; surface?: boolean; provides?: string[] };
+        service?: { entry: string; runtime: string; surface?: boolean; provides?: string[]; permissions?: Record<string, unknown> };
       };
     };
   };
-  const contributes = json.openchamber.contributes;
+  const contributes = json.aiworker.contributes;
+
+  assert.match(json.aiworker.engines?.aiworker ?? '', /^>=?2\./, 'declares the AiWorker engine');
 
   // Panel identity plus the page the rail icon and the full-screen page paint.
   assert.equal(contributes.panel.id, 'design-studio');
@@ -65,9 +68,9 @@ test('declared entries match the shipped files: panel row, page, command and sta
   assert.ok(contributes.capabilities?.includes('prompt'), 'declares the prompt capability');
 
   // The full-screen sidebar page reuses the panel page.
-  assert.deepEqual(contributes.page, { entry: 'panel/index.html', title: 'OpenChamber Design Studio' });
+  assert.deepEqual(contributes.page, { entry: 'panel/index.html', title: 'Design Studio' });
 
-  // The built bundles must exist: OpenChamber never compiles extension code.
+  // The built bundles must exist: AiWorker never compiles extension code.
   await assert.doesNotReject(readFile(path.join(root, 'panel', 'main.js')));
   await assert.doesNotReject(readFile(path.join(root, 'service', 'main.js')));
 });
@@ -77,7 +80,7 @@ test('declared entries match the shipped files: panel row, page, command and sta
 // dropped) rather than the whole panel being removed.
 test('the SDK requires contributes.panel, so only its entry can be dropped', () => {
   const withoutPanel = JSON.stringify({
-    openchamber: {
+    aiworker: {
       apiVersion: 1,
       contributes: {
         statusSection: { entry: 'panel/index.html', title: 'Design Mode' },

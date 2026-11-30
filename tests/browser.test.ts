@@ -161,8 +161,8 @@ test('POST /open settles the required IPv4 baseline and reuses its window', { ti
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
     env: {
       ...process.env,
-      OPENCHAMBER_SERVICE_PORT: String(port),
-      OPENCHAMBER_SERVICE_TOKEN: TOKEN,
+      AIWORKER_SERVICE_PORT: String(port),
+      AIWORKER_SERVICE_TOKEN: TOKEN,
       DS_WINDOW: OFFSCREEN,
       // The window survives a normal service stop by design; ask this test's
       // service to kill it on shutdown so a run does not leak a Chrome window.

@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import type { GuestSessionRecord } from '@openchamber/sdk';
+import type { GuestSessionRecord } from '@aiworker/sdk';
 
 type ServiceRequest = { method: string; path: string; query?: Record<string, string>; body?: string };
 type StubResult = { status: number; body: string };

@@ -1,42 +1,34 @@
 {
-  "name": "openchamber-design-studio",
-  "version": "0.1.0",
-  "description": "OpenChamber Design Studio \u2014 a chat-driven design harness with a live sandboxed preview and point-and-edit into the standard OpenChamber chat.",
+  "name": "aiworker-design-studio",
+  "version": "0.2.0",
+  "description": "AiWorker Design Studio — a chat-driven design harness with a live sandboxed preview and point-and-edit into the standard AiWorker chat.",
   "license": "MIT",
   "private": true,
   "type": "module",
   "keywords": [
-    "openchamber",
-    "openchamber-extension",
+    "aiworker",
+    "aiworker-extension",
     "design",
     "ui",
     "design-system",
     "live-preview",
     "ai-agent"
   ],
-  "homepage": "https://github.com/lastonoga/openchamber-design-studio#readme",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/lastonoga/openchamber-design-studio.git"
-  },
-  "bugs": {
-    "url": "https://github.com/lastonoga/openchamber-design-studio/issues"
-  },
-  "openchamber": {
+  "aiworker": {
     "apiVersion": 1,
     "engines": {
-      "openchamber": ">=2.2.0"
+      "aiworker": ">=2.8.0"
     },
     "contributes": {
       "panel": {
         "id": "design-studio",
-        "name": "OpenChamber Design Studio",
+        "name": "Design Studio",
         "icon": "icon.svg",
         "entry": "panel/index.html"
       },
       "page": {
         "entry": "panel/index.html",
-        "title": "OpenChamber Design Studio"
+        "title": "Design Studio"
       },
       "commands": [
         {
@@ -60,7 +52,8 @@
         "runtime": "host",
         "provides": [
           "browser"
-        ]
+        ],
+        "permissions": {}
       }
     }
   },
@@ -70,12 +63,13 @@
     "typecheck:viewer": "tsc --noEmit -p viewer-client/tsconfig.json",
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-concurrency=1 'tests/*.test.ts'",
-    "check": "npm run typecheck && npm run build && npm run test"
+    "check": "npm run typecheck && npm run build && npm run test",
+    "check:guest": "node node_modules/@aiworker/sdk/scripts/check-guest.ts ."
   },
   "devDependencies": {
+    "@aiworker/sdk": "2.8.1",
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/geist": "^5.3.0",
-    "@openchamber/sdk": "2.2.0",
     "@tailwindcss/cli": "^4.3.3",
     "@types/node": "^22.10.0",
     "@types/react": "^19.3.0",

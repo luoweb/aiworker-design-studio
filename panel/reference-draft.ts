@@ -1,4 +1,4 @@
-import type { JsonValue } from '@openchamber/sdk';
+import type { JsonValue } from '@aiworker/sdk';
 
 /** Paths are canonical service results; the source is captured when staged. */
 export type DraftReference = {

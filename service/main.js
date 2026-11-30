@@ -3169,12 +3169,13 @@ function newBridgeToken() {
 // service/browser-control.ts
 import path5 from "node:path";
 
-// node_modules/@openchamber/sdk/dist/scrollbar-style.js
+// node_modules/@aiworker/sdk/dist/scrollbar-style.js
 var GUEST_SCROLLING_ATTRIBUTE = "data-oc-scrolling";
 var GUEST_SCROLLBAR_CSS = `
 :root {
-  --oc-scrollbar-thumb: color-mix(in srgb, var(--oc-muted, currentColor) 40%, transparent);
-  --oc-scrollbar-thumb-hover: color-mix(in srgb, var(--oc-muted, currentColor) 65%, transparent);
+  /* Quiet at rest like the app's own thumbs; hover gives a clear grab target. */
+  --oc-scrollbar-thumb: color-mix(in srgb, var(--oc-muted, currentColor) 18%, transparent);
+  --oc-scrollbar-thumb-hover: color-mix(in srgb, var(--oc-muted, currentColor) 36%, transparent);
   scrollbar-gutter: stable;
 }
 * {
@@ -3228,8 +3229,32 @@ function installGuestScrollbarActivity(doc) {
 }
 var GUEST_SCROLLBAR_SCRIPT = `(${installGuestScrollbarActivity.toString()})(document);`;
 
-// node_modules/@openchamber/sdk/dist/contract.js
+// node_modules/@aiworker/sdk/dist/manifest.js
+var GUEST_PROVIDER_LOGO_BYTES_MAX = 1024 * 1024;
+var TRACKER_URL_TOKENS = ["{id}", "{segment}", "{segments+}"];
+var TRACKER_URL_TOKEN_SET = new Set(TRACKER_URL_TOKENS);
+
+// node_modules/@aiworker/sdk/dist/session-events.js
+var GUEST_SESSION_EVENT_TYPES = [
+  "turn-finished",
+  "turn-failed",
+  "permission-asked",
+  "question-asked",
+  "turn-started",
+  "session-created",
+  "session-archived",
+  "session-deleted"
+];
+var SESSION_EVENTS_IDLE_MS = 10 * 6e4;
+var EVENT_TYPES = new Set(GUEST_SESSION_EVENT_TYPES);
+
+// node_modules/@aiworker/sdk/dist/service-host.js
+var SERVICE_SCHEDULE_IDLE_MS = 10 * 6e4;
+var MENTIONS_IDLE_MS = 10 * 6e4;
+
+// node_modules/@aiworker/sdk/dist/contract.js
 var GUEST_FILE_STAT_KINDS = ["file", "directory", "other", "missing"];
+var GUEST_GENERATE_LATE_KEEP_MS = 60 * 6e4;
 var HOST_REQUEST_ERROR_CODES = [
   "HOST_UNAVAILABLE",
   "HOST_TIMEOUT",
@@ -3240,6 +3265,8 @@ var HOST_REQUEST_ERROR_CODES = [
   "NO_INTEGRATION",
   "NO_SERVICE",
   "SERVICE_FAILED",
+  "REQUEST_FAILED",
+  "RESPONSE_TOO_LARGE",
   "NO_SESSION",
   "SESSION_BUSY",
   "NOT_GRANTED",
@@ -3256,19 +3283,21 @@ var hostRequestErrorCodeSet = new Set(HOST_REQUEST_ERROR_CODES);
 var serviceStatusSet = new Set(SERVICE_STATUS_VALUES);
 var fileStatKindSet = new Set(GUEST_FILE_STAT_KINDS);
 
-// node_modules/@openchamber/sdk/dist/service-providers.js
+// node_modules/@aiworker/sdk/dist/service-providers.js
 var BROWSER_PROVIDER_PATH = "/browser-control";
 var BROWSER_CONTROL_ACTIONS = [
   "browser.open",
   "browser.snapshot",
   "browser.click",
   "browser.type",
+  "browser.select",
   "browser.scroll",
   "browser.back",
   "browser.forward",
   "browser.inspect",
   "browser.capture",
-  "browser.resize"
+  "browser.resize",
+  "browser.close"
 ];
 var BROWSER_VIEWPORT_MODES = ["mobile", "tablet", "desktop", "fill"];
 var BROWSER_PROVIDER_IDLE_MS = 10 * 6e4;
@@ -3301,8 +3330,12 @@ var readBrowserProviderRequest = (body) => {
     return null;
   return { requestId, action, parameters, context: readContext(context) };
 };
+var SOURCE_CONTROL_PROVIDER_IDLE_MS = 10 * 6e4;
+var NOTIFICATIONS_PROVIDER_IDLE_MS = 10 * 6e4;
+var TRACKER_PROVIDER_IDLE_MS = 10 * 6e4;
+var QUOTA_PROVIDER_IDLE_MS = 10 * 6e4;
 
-// node_modules/@openchamber/sdk/dist/service-surface.js
+// node_modules/@aiworker/sdk/dist/service-surface.js
 var SURFACE_CONTROLLERS = ["none", "agent", "user"];
 var CONTROLLERS = new Set(SURFACE_CONTROLLERS);
 
@@ -4477,6 +4510,10 @@ async function handleBrowserControl(_req, body) {
         return await handleCapture(browser2, request.parameters, dir);
       case "browser.resize":
         return await handleResize(browser2, request.parameters, dir);
+      default:
+        return fail(
+          `Unsupported browser action: ${String(request.action)}. Send one of: ${BROWSER_CONTROL_ACTIONS.join(", ")}.`
+        );
     }
   } catch (error) {
     if (error instanceof ActionError) return fail(error.message);
@@ -6821,10 +6858,10 @@ ${tail(output)}` });
 }
 
 // service/main.ts
-var PORT = Number(process.env.OPENCHAMBER_SERVICE_PORT ?? 0);
-var TOKEN = process.env.OPENCHAMBER_SERVICE_TOKEN ?? "";
+var PORT = Number(process.env.AIWORKER_SERVICE_PORT ?? process.env.OPENCHAMBER_SERVICE_PORT ?? 0);
+var TOKEN = process.env.AIWORKER_SERVICE_TOKEN ?? process.env.OPENCHAMBER_SERVICE_TOKEN ?? "";
 if (!PORT || !TOKEN) {
-  console.error("[design-studio] missing OPENCHAMBER_SERVICE_PORT or OPENCHAMBER_SERVICE_TOKEN");
+  console.error("[design-studio] missing AIWORKER_SERVICE_PORT or AIWORKER_SERVICE_TOKEN");
   process.exit(1);
 }
 function sendJson2(res, status, body) {

@@ -1,15 +1,15 @@
-# OpenChamber Design Studio
+# AiWorker Design Studio
 
-An extension for OpenChamber — an **open, local alternative to Claude Design**.
+An extension for AiWorker — an **open, local alternative to Claude Design**.
 Design work happens inside the chat: you keep a live browser preview of your own
 running app beside the conversation, point at what you want changed, and the
 agent edits the real project while you watch.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![OpenChamber engine](https://img.shields.io/badge/openchamber-%E2%89%A5%202.2.0-4b5563)](package.json)
+[![AiWorker engine](https://img.shields.io/badge/aiworker-%E2%89%A5%202.8.0-4b5563)](package.json)
 [![CI](https://github.com/lastonoga/openchamber-design-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/lastonoga/openchamber-design-studio/actions/workflows/ci.yml)
 
-![The OpenChamber Design Studio creation page, with the prompt composer, a type chip, and the merged "Your design work" list of design projects and design chats below it.](docs/screenshots/hero-design-studio-1280.png)
+![The AiWorker Design Studio creation page, with the prompt composer, a type chip, and the merged "Your design work" list of design projects and design chats below it.](docs/screenshots/hero-design-studio-1280.png)
 
 ## What this is for
 
@@ -17,17 +17,17 @@ Design work in Claude Design means the screens live in someone else's product:
 you generate artboards there, and your actual application is somewhere else.
 Later you export them and try to make the real code match.
 
-OpenChamber Design Studio is the **open, local counterpart to Claude Design**.
-It runs inside OpenChamber, opens a real Chrome window at your own dev server,
+AiWorker Design Studio is the **open, local counterpart to Claude Design**.
+It runs inside AiWorker, opens a real Chrome window at your own dev server,
 and lets you point at what you want changed while the agent edits the real
 project in your repository. Your work is never uploaded, no vendor canvas holds
-it, and the model is whichever one your OpenChamber setup already uses.
+it, and the model is whichever one your AiWorker setup already uses.
 
-| | Claude Design | OpenChamber Design Studio |
+| | Claude Design | AiWorker Design Studio |
 | --- | --- | --- |
 | Where the screens live | In the vendor's product, on their canvas | In your project on disk, in your git repo |
 | What you are editing | Artboards generated inside that canvas | Your real running app, through a real Chrome window |
-| Who does the editing | The vendor's model, inside their product | Your agent and your model, in your OpenChamber session |
+| Who does the editing | The vendor's model, inside their product | Your agent and your model, in your AiWorker session |
 | Getting the work out | Export, then reconcile by hand | Nothing was uploaded — it is already a commit |
 | Source | Vendor-hosted, closed | Open source (MIT), runs locally |
 
@@ -45,8 +45,8 @@ agent edits the project while the preview reloads. That loop is implemented.
 
 ## Install
 
-OpenChamber Design Studio installs through **Settings → Extensions** in
-OpenChamber, which accepts either of the following:
+AiWorker Design Studio installs through **Settings → Extensions** in
+AiWorker, which accepts either of the following:
 
 - **Git install.** Paste the repository's https git URL. Settings → Extensions
   compares the installed `package.json` `version` with the origin and offers
@@ -56,14 +56,20 @@ OpenChamber, which accepts either of the following:
   repository. Settings stores the realpath and marks the source as a local
   folder.
 
-Before the extension can open a preview, approve its local **service** permission
-once in Settings → Extensions. That consent step is a one-time user decision, not
-a setting the extension can grant itself.
+Before the extension can open a preview, approve its **prompt**, **sessions** and
+**service** capabilities once in Settings → Extensions. That consent step is a
+one-time user decision, not a setting the extension can grant itself. To let the
+agent's `aiworker_web` browser tool use this extension instead of the desktop
+browser panel, also select **Design Studio** under Settings → AiWorker Tools →
+Browser provider.
+
+The UI follows AiWorker's language: Simplified Chinese and English are bundled;
+other host locales fall back to English. Agent-facing prompt text stays English.
 
 Requirements:
 
-- **OpenChamber ≥ 2.2.0** (the manifest declares `engines.openchamber` as
-  `>=2.2.0`).
+- **AiWorker ≥ 2.8.0** (the manifest declares `engines.aiworker` as
+  `>=2.8.0`).
 - **Google Chrome** installed (the local service launches it). The default path is
   macOS `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`;
   `DS_CHROME_PATH` overrides it.
@@ -78,7 +84,7 @@ npm run check      # typecheck + tests + build
 ```
 
 `panel/main.js` and `service/main.js` are committed to the repository, because
-OpenChamber never compiles extension code — it loads the built files as they are.
+AiWorker never compiles extension code — it loads the built files as they are.
 
 ## Features
 
@@ -107,9 +113,9 @@ throwaway profile — driven over the DevTools Protocol by the extension's local
 service. `POST /open` launches or navigates it, `/focus` raises it without
 reloading, and `/stat` reports file change stats so the preview can reload when the
 agent edits a file. Because it is a real browser, your React/Vite dev server runs
-and hot-reloads exactly as it does outside OpenChamber.
+and hot-reloads exactly as it does outside AiWorker.
 
-![A live Google Chrome app window showing a React dev server preview, with the Design Studio workspace beside it in OpenChamber.](docs/screenshots/feature-live-preview-pick-1280.png)
+![A live Google Chrome app window showing a React dev server preview, with the Design Studio workspace beside it in AiWorker.](docs/screenshots/feature-live-preview-pick-1280.png)
 
 ### Pick an element, get a chat reference
 
@@ -173,7 +179,7 @@ the manifest:
   compose or send on the current session; `sessions` covers session lists,
   subscriptions and opening sessions.
 - **Service capability: `provides: ["browser"]`.** This exposes the extension's
-  local service to OpenChamber's browser provider, which is how the agent gets
+  local service to AiWorker's browser provider, which is how the agent gets
   deterministic stills and drives the same window.
 
 The service is plain about what it is: a loopback HTTP server that binds
@@ -185,8 +191,8 @@ project it is pointed at.
 
 ## Compatibility
 
-- **OpenChamber:** `engines.openchamber >= 2.2.0`. Installation is refused when the
-  running OpenChamber build is older.
+- **AiWorker:** `engines.aiworker >= 2.8.0`. Installation is refused when the
+  running AiWorker build is older.
 - **Platform:** desktop and web only. VS Code and mobile mark the guest catalog
   `unsupported` and do not load the extension.
 - **Browser:** a local Google Chrome. The default launch path is the macOS app
@@ -222,7 +228,7 @@ matrix.
 
 Issues and pull requests are welcome. Please run `npm run check` before opening a
 pull request, and keep the committed `panel/main.js` and `service/main.js` in sync
-with their sources, since OpenChamber loads the built files directly. The CI
+with their sources, since AiWorker loads the built files directly. The CI
 workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs typecheck,
 build and the test suite with the Chrome-dependent integration tests excluded —
 those need a local Google Chrome, so they are a local check, not a CI gate.
@@ -233,5 +239,5 @@ MIT. See [`LICENSE`](LICENSE). Vendored design-system presets are redistributed
 under the Apache License 2.0; see
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-OpenChamber Design Studio is a community extension. It is not affiliated with,
-endorsed by, or maintained by the OpenChamber team.
+AiWorker Design Studio is a community extension. It is not affiliated with,
+endorsed by, or maintained by the AiWorker team.

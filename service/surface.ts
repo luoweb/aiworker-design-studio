@@ -8,7 +8,7 @@
 // and verify.ts import `ensureBrowser` / `getController` from here; the surface
 // control notice is no longer fed by any route, so `getController` is a
 // constant the harness can keep reading.
-import type { SurfaceController } from '@openchamber/sdk';
+import type { SurfaceController } from '@aiworker/sdk';
 
 import { Browser } from './browser.ts';
 

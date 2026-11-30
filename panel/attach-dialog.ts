@@ -6,7 +6,7 @@
 // What stays here is the chip handed to `host.attach` for a picked element —
 // the SAME shape every pick path sends, so a chip is indistinguishable
 // regardless of which window picked it.
-import type { AttachIssueRequest } from '@openchamber/sdk';
+import type { AttachIssueRequest } from '@aiworker/sdk';
 
 import { referenceText, type PickPayload } from './api.ts';
 

@@ -1,7 +1,7 @@
-# Contributing to OpenChamber Design Studio
+# Contributing to AiWorker Design Studio
 
-Thanks for helping improve Design Studio. This is an OpenChamber extension, so
-the ground rules differ from a plain TypeScript project: OpenChamber never
+Thanks for helping improve Design Studio. This is an AiWorker extension, so
+the ground rules differ from a plain TypeScript project: AiWorker never
 compiles our code, and one entry must stay a classic script. Read this before
 your first change.
 
@@ -10,7 +10,7 @@ your first change.
 - **Node 22 or newer.** The test suite runs TypeScript files directly through
   Node's type stripping, which Node 22 supports from 22.18 onward (CI pins
   `node-version: 22`). The build targets ES2020 (panel) and Node 20 (service).
-- **OpenChamber ≥ 2.2.0** to load the extension (`openchamber.engines.openchamber`
+- **AiWorker ≥ 2.8.0** to load the extension (`aiworker.engines.aiworker`
   in `package.json`).
 - **Google Chrome** at `/Applications/Google Chrome.app` for the two integration
   tests (see below). Set `DS_CHROME_PATH` to point elsewhere.
@@ -32,7 +32,7 @@ npm run check      # typecheck, then build, then the test suite
 repository**, not generated artifacts:
 
 - `panel/main.js` is the panel bundle: **a classic IIFE**, `platform: browser`,
-  `target: es2020`. OpenChamber loads `panel/index.html` in a sandboxed iframe,
+  `target: es2020`. AiWorker loads `panel/index.html` in a sandboxed iframe,
   so this file must stay an IIFE — an ES module will not run there.
 - `service/main.js` is the local service bundle: Node ESM, `platform: node`,
   `target: node20`.
@@ -40,7 +40,7 @@ repository**, not generated artifacts:
 Both are produced by `scripts/build.mjs` (esbuild). **After any change to
 `panel/`, `service/` or `shared/`, run `npm run build` and commit the rebuilt
 `panel/main.js` and `service/main.js`.** A pull request whose source changed but
-whose bundles did not is incomplete: OpenChamber runs the committed bytes.
+whose bundles did not is incomplete: AiWorker runs the committed bytes.
 
 ## Tests
 

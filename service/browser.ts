@@ -16,7 +16,7 @@ import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { SurfaceInputEvent, SurfaceModifiers } from '@openchamber/sdk';
+import type { SurfaceInputEvent, SurfaceModifiers } from '@aiworker/sdk';
 
 import { PROBE_EXPR, PROBE_SCRIPT } from '../shared/probe-script.ts';
 import type { ProbeReport } from '../shared/verify-types.ts';

@@ -4,7 +4,7 @@
   var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-  // node_modules/@openchamber/sdk/dist/ui/theme.js
+  // node_modules/@aiworker/sdk/dist/ui/theme.js
   var TOKEN_VARS = [
     ["--oc-bg", "background"],
     ["--oc-elevated", "elevated"],
@@ -82,7 +82,7 @@
       root.style.setProperty(hostName, value);
     }
     root.style.setProperty("font-family", theme.tokens.font);
-    root.style.setProperty("font-size", "0.875rem");
+    root.style.setProperty("font-size", theme.tokens.fontSize ?? "0.875rem");
     root.style.setProperty("line-height", "1.45");
     root.style.setProperty("color", theme.tokens.foreground);
   };
@@ -94,12 +94,13 @@
     }
   };
 
-  // node_modules/@openchamber/sdk/dist/scrollbar-style.js
+  // node_modules/@aiworker/sdk/dist/scrollbar-style.js
   var GUEST_SCROLLING_ATTRIBUTE = "data-oc-scrolling";
   var GUEST_SCROLLBAR_CSS = `
 :root {
-  --oc-scrollbar-thumb: color-mix(in srgb, var(--oc-muted, currentColor) 40%, transparent);
-  --oc-scrollbar-thumb-hover: color-mix(in srgb, var(--oc-muted, currentColor) 65%, transparent);
+  /* Quiet at rest like the app's own thumbs; hover gives a clear grab target. */
+  --oc-scrollbar-thumb: color-mix(in srgb, var(--oc-muted, currentColor) 18%, transparent);
+  --oc-scrollbar-thumb-hover: color-mix(in srgb, var(--oc-muted, currentColor) 36%, transparent);
   scrollbar-gutter: stable;
 }
 * {
@@ -153,7 +154,7 @@
   }
   var GUEST_SCROLLBAR_SCRIPT = `(${installGuestScrollbarActivity.toString()})(document);`;
 
-  // node_modules/@openchamber/sdk/dist/ui/style.js
+  // node_modules/@aiworker/sdk/dist/ui/style.js
   var OC_ALIAS = {
     "surface-background": "bg",
     "surface-elevated": "elevated",
@@ -195,179 +196,531 @@
   var active = v("interactive-active", "transparent");
   var selection = v("interactive-selection", "transparent");
   var selectionFg = v("interactive-selection-foreground", "inherit");
-  var focus = v("interactive-focus-ring", "currentColor");
   var primary = v("primary", "currentColor");
   var primaryText = v("primary-text", "inherit");
   var errorText = v("error-text", "inherit");
   var font = v("font-sans", "inherit");
   var mono = v("font-mono", "monospace");
   var radius = v("radius", "9px");
+  var controlRadius = `calc(${radius} - 2px)`;
+  var smallRadius = `calc(${radius} - 4px)`;
   var mix = (color, pct, base = "transparent") => `color-mix(in srgb, ${color} ${pct}%, ${base})`;
-  var focusRing = `box-shadow: 0 0 0 2px ${focus};`;
+  var focusFill = `background-image: linear-gradient(${hover}, ${hover});`;
+  var field = (edge, width = "0.5px") => `box-shadow: inset 0 0 0 ${width} ${edge}, var(--oc-sdk-field-lift);`;
+  var raised = "border-color: var(--oc-sdk-edge); box-shadow: var(--oc-sdk-raised-lift);";
+  var litButton = "box-shadow: var(--oc-sdk-lit);";
+  var darkLift = `inset 0 0.5px 0 0 ${mix(fg, 8)}, 0 1px 2px 0 rgb(0 0 0 / 0.4)`;
+  var THEME_VARS = `
+:root {
+  --oc-sdk-edge: ${mix(fg, 16)};
+  --oc-sdk-field-bg: ${elevated};
+  --oc-sdk-raised-bg: ${bg};
+  --oc-sdk-field-lift: inset 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  --oc-sdk-raised-lift: 0 1px 1.5px 0 rgb(0 0 0 / 0.08);
+  --oc-sdk-lit: inset 0 1px 0 0 rgb(255 255 255 / 0.2), 0 1px 1.5px 0 rgb(0 0 0 / 0.1);
+  --oc-sdk-float-edge: rgb(0 0 0 / 0.14);
+  --oc-sdk-float: inset 0 1px 0 0 rgb(255 255 255 / 0.7), 0 1px 2px -0.5px rgb(0 0 0 / 0.06), 0 4px 8px -2px rgb(0 0 0 / 0.08), 0 12px 20px -4px rgb(0 0 0 / 0.06);
+}
+:root[data-oc-theme="dark"] {
+  --oc-sdk-edge: ${mix(fg, 14)};
+  --oc-sdk-field-bg: ${mix(bg, 50, elevated)};
+  --oc-sdk-raised-bg: ${elevated};
+  --oc-sdk-field-lift: ${darkLift};
+  --oc-sdk-raised-lift: ${darkLift};
+  --oc-sdk-lit: ${darkLift};
+  --oc-sdk-float-edge: rgb(0 0 0 / 0.55);
+  --oc-sdk-float: inset 0 1px 0 0 rgb(255 255 255 / 0.04), inset 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 8px 16px 0 rgb(0 0 0 / 0.25), 0 4px 8px 0 rgb(0 0 0 / 0.25);
+}`;
   var tone = (name) => {
     const color = v(`status-${name}`, "currentColor");
     return `
 .oc-sdk[data-tone="${name}"], .oc-sdk [data-tone="${name}"] { --oc-sdk-tone: ${color}; --oc-sdk-tone-text: ${v(`${name}-text`, "inherit")}; }`;
   };
-  var UI_CSS = `
-${GUEST_SCROLLBAR_CSS}
-.oc-sdk { box-sizing: border-box; color: ${fg}; font-family: ${font}; font-size: 0.875rem; line-height: 1.45; }
+  var len = (px) => `calc(${px}rem / 14)`;
+  var UI_SIZE_CSS = `
+.oc-sdk { box-sizing: border-box; font-size: 0.875rem; line-height: 1.45; }
 .oc-sdk *, .oc-sdk *::before, .oc-sdk *::after { box-sizing: border-box; }
 /* :where() keeps the reset at zero specificity so every primitive class below overrides it. */
 :where(.oc-sdk) :where(button, input, textarea), :where(button.oc-sdk, input.oc-sdk, textarea.oc-sdk) { font: inherit; color: inherit; margin: 0; }
 :where(.oc-sdk) :where(button), :where(button.oc-sdk) { cursor: pointer; background: none; border: 0; padding: 0; }
 .oc-sdk button:disabled, button.oc-sdk:disabled, .oc-sdk[aria-disabled="true"], .oc-sdk [aria-disabled="true"] { opacity: .5; pointer-events: none; }
-.oc-sdk :focus-visible { outline: none; ${focusRing} }
+
+.oc-sdk-btn { display: inline-flex; align-items: center; justify-content: center; gap: ${len(8)}; height: ${len(32)}; padding: 0 ${len(12)}; border: 1px solid transparent; font-size: 0.875rem; font-weight: 500; line-height: 1; white-space: nowrap; }
+.oc-sdk-btn[data-size="sm"] { gap: ${len(6)}; height: ${len(28)}; padding: 0 ${len(10)}; font-size: 0.8125rem; }
+.oc-sdk-btn[data-size="xs"] { gap: ${len(4)}; height: ${len(24)}; padding: 0 ${len(8)}; font-size: 0.75rem; }
+.oc-sdk-btn[data-loading="true"] { opacity: .5; pointer-events: none; }
+.oc-sdk-btn > .oc-sdk-spinner-ring { width: ${len(14)}; height: ${len(14)}; }
+
+.oc-sdk-field { display: flex; flex-direction: column; gap: ${len(4)}; min-width: 0; }
+.oc-sdk-field-label { font-size: 0.8125rem; font-weight: 500; }
+.oc-sdk-field-note { font-size: 0.75rem; }
+.oc-sdk-input { display: block; width: 100%; min-width: 0; height: ${len(32)}; padding: 0 ${len(10)}; border: 0; font-size: 0.875rem; line-height: 1.45; appearance: none; }
+textarea.oc-sdk-input { height: auto; padding: ${len(8)} ${len(10)}; resize: vertical; }
+
+.oc-sdk-search { position: relative; min-width: 0; }
+.oc-sdk-search .oc-sdk-input { padding-left: ${len(34)}; padding-right: ${len(34)}; }
+.oc-sdk-search-icon { position: absolute; left: ${len(11)}; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.oc-sdk-search-clear { position: absolute; right: ${len(6)}; top: 50%; transform: translateY(-50%); display: none; align-items: center; justify-content: center; width: ${len(24)}; height: ${len(24)}; }
+.oc-sdk-search[data-active="true"] .oc-sdk-search-clear { display: inline-flex; }
+
+.oc-sdk-select { position: relative; display: flex; flex-direction: column; gap: ${len(4)}; min-width: 0; }
+.oc-sdk-trigger { display: inline-flex; align-items: center; gap: ${len(6)}; align-self: flex-start; width: auto; max-width: 100%; min-width: 0; height: ${len(28)}; padding: 0 ${len(10)}; border: 1px solid transparent; font-size: 0.8125rem; text-align: left; }
+.oc-sdk-trigger-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-sdk-trigger-chevron { flex: 0 0 auto; }
+.oc-sdk-popup { position: fixed; z-index: 50; display: flex; flex-direction: column; gap: ${len(2)}; min-width: ${len(160)}; max-width: calc(100vw - ${len(16)}); max-height: min(${len(320)}, calc(100vh - ${len(16)})); overflow: auto; padding: ${len(4)}; border: 1px solid transparent; }
+.oc-sdk-popup-search { flex: 0 0 auto; padding: ${len(2)} ${len(2)} ${len(4)}; }
+.oc-sdk-popup-search .oc-sdk-input { height: ${len(28)}; font-size: 0.8125rem; }
+.oc-sdk-option { display: flex; align-items: center; gap: ${len(8)}; width: 100%; padding: ${len(6)} ${len(8)}; font-size: 0.8125rem; text-align: left; }
+.oc-sdk-option-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-sdk-option-hint { flex: 0 0 auto; font-size: 0.75rem; }
+.oc-sdk-option-check { flex: 0 0 auto; display: inline-flex; width: ${len(14)}; visibility: hidden; }
+.oc-sdk-option[aria-selected="true"] > .oc-sdk-option-check { visibility: visible; }
+.oc-sdk-popup-empty { padding: ${len(8)}; font-size: 0.8125rem; }
+
+.oc-sdk-check { display: inline-flex; align-items: flex-start; gap: ${len(8)}; width: 100%; text-align: left; }
+.oc-sdk-check-box { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: ${len(14)}; height: ${len(14)}; margin-top: ${len(3)}; border: 1px solid transparent; }
+.oc-sdk-check-box > svg { display: none; }
+.oc-sdk-check[aria-checked="true"] .oc-sdk-check-box > svg { display: block; }
+.oc-sdk-check-thumb { flex: 0 0 auto; position: relative; width: ${len(36)}; height: ${len(20)}; --oc-sdk-thumb-travel: ${len(16)}; }
+.oc-sdk-check-thumb::after { content: ""; position: absolute; top: ${len(2)}; left: ${len(2)}; width: ${len(16)}; height: ${len(16)}; }
+.oc-sdk-check-text { display: flex; flex-direction: column; min-width: 0; }
+.oc-sdk-check-label { font-size: 0.875rem; }
+.oc-sdk-check-desc { font-size: 0.75rem; }
+
+.oc-sdk-tabs { display: inline-flex; gap: ${len(2)}; padding: ${len(2)}; max-width: 100%; overflow: auto; }
+.oc-sdk-tab { display: inline-flex; align-items: center; gap: ${len(6)}; height: ${len(28)}; padding: 0 ${len(10)}; border: 1px solid transparent; font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
+.oc-sdk-tab-count { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+
+.oc-sdk-badge { display: inline-flex; align-items: center; padding: ${len(1)} ${len(6)}; font-size: ${len(11)}; font-weight: 500; line-height: ${len(16)}; white-space: nowrap; }
+
+.oc-sdk-list { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.oc-sdk-row { display: flex; align-items: center; gap: ${len(8)}; width: 100%; padding: ${len(6)} ${len(8)}; text-align: left; }
+.oc-sdk-row-lead { flex: 0 0 auto; width: ${len(64)}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; }
+.oc-sdk-row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.oc-sdk-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-sdk-row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; }
+.oc-sdk-row-meta { flex: 0 0 auto; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.oc-sdk-list-empty { padding: ${len(16)} ${len(8)}; text-align: center; font-size: 0.8125rem; }
+
+.oc-sdk-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: ${len(4)}; padding: ${len(40)} ${len(16)}; text-align: center; }
+.oc-sdk-empty-title { margin: 0; font-size: 0.8125rem; font-weight: 600; }
+.oc-sdk-empty-body { margin: 0; max-width: 32rem; font-size: 0.8125rem; }
+.oc-sdk-empty-action { margin-top: ${len(12)}; }
+
+@keyframes oc-sdk-spin { to { transform: rotate(360deg); } }
+.oc-sdk-spinner { display: inline-flex; align-items: center; gap: ${len(8)}; font-size: 0.8125rem; }
+.oc-sdk-spinner-ring { width: ${len(16)}; height: ${len(16)}; border: 2px solid transparent; animation: oc-sdk-spin .8s linear infinite; }
+.oc-sdk-spinner[data-size="sm"] .oc-sdk-spinner-ring { width: ${len(12)}; height: ${len(12)}; }
+
+.oc-sdk-banner { display: flex; align-items: flex-start; gap: ${len(12)}; padding: ${len(8)} ${len(12)}; border: 1px solid transparent; }
+.oc-sdk-banner-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: ${len(2)}; }
+.oc-sdk-banner-title { font-size: 0.8125rem; font-weight: 500; }
+.oc-sdk-banner-body { font-size: 0.8125rem; }
+.oc-sdk-banner-action { flex: 0 0 auto; }
+
+.oc-sdk-separator { display: flex; align-items: center; gap: ${len(8)}; width: 100%; margin: ${len(8)} 0; font-size: 0.75rem; }
+.oc-sdk-separator::before, .oc-sdk-separator::after { content: ""; flex: 1 1 auto; height: 1px; }
+.oc-sdk-separator[data-labeled="false"]::after { display: none; }
+.oc-sdk-popup > .oc-sdk-separator { margin: ${len(4)} 0; }
+
+.oc-sdk-progress { display: flex; flex-direction: column; gap: ${len(4)}; min-width: 0; }
+.oc-sdk-progress-label { display: flex; justify-content: space-between; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.oc-sdk-progress-track { height: ${len(6)}; overflow: hidden; }
+.oc-sdk-progress-fill { height: 100%; transform-origin: left; transition: transform 200ms ease-out; }
+.oc-sdk-progress-value { display: inline-flex; align-items: center; gap: ${len(2)}; }
+.oc-sdk-progress[data-done="true"] .oc-sdk-progress-value { font-weight: 600; }
+
+.oc-sdk-menu { position: relative; display: inline-flex; }
+
+.oc-sdk-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.oc-sdk-text img { display: block; max-width: 100%; margin: ${len(8)} 0; }
+
+/* Under a finger the controls reach the app's touch sizes: rows and options 44px like its sheets, every other
+   control at least 36px. Inputs keep 16px text, below which iOS zooms the page on focus. */
+@media (pointer: coarse) {
+  .oc-sdk-btn, .oc-sdk-input { height: ${len(40)}; }
+  .oc-sdk-btn[data-size="sm"], .oc-sdk-btn[data-size="xs"], .oc-sdk-trigger, .oc-sdk-tab, .oc-sdk-popup-search .oc-sdk-input { height: ${len(36)}; }
+  .oc-sdk-input, .oc-sdk-popup-search .oc-sdk-input { font-size: max(16px, 0.875rem); }
+  .oc-sdk-search-clear { width: ${len(36)}; height: ${len(36)}; right: 0; }
+  .oc-sdk-row, .oc-sdk-option { min-height: ${len(44)}; }
+  .oc-sdk-check { min-height: ${len(36)}; padding: ${len(8)} 0; }
+}
+`;
+  var GUEST_UI_LOOK_CSS = `${THEME_VARS}
+.oc-sdk { color: ${fg}; font-family: ${font}; }
+.oc-sdk :focus-visible, .oc-sdk:focus-visible { outline: none; }
+.oc-sdk :where(button, a[href], [role="button"], [role="tab"], [role="option"]):focus-visible, button.oc-sdk:focus-visible { ${focusFill} }
 .oc-sdk-mono { font-family: ${mono}; }
 .oc-sdk-muted { color: ${muted}; }
 ${tone("success")}${tone("warning")}${tone("error")}${tone("info")}
 .oc-sdk[data-tone="primary"], .oc-sdk [data-tone="primary"] { --oc-sdk-tone: ${primary}; --oc-sdk-tone-text: ${primaryText}; }
 
-.oc-sdk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: ${radius}; font-size: 0.875rem; font-weight: 500; line-height: 1; white-space: nowrap; transition: background 150ms ease-out, color 150ms ease-out; }
-.oc-sdk-btn[data-size="sm"] { height: 32px; padding: 0 10px; font-size: 0.8125rem; }
-.oc-sdk-btn[data-size="xs"] { height: 24px; padding: 0 8px; font-size: 0.75rem; border-radius: 6px; }
-.oc-sdk-btn[data-variant="default"] { color: ${primaryText}; background: ${mix(primary, 10, bg)}; border-color: ${mix(primary, 12)}; }
+.oc-sdk-btn { border-radius: ${controlRadius}; transition: background 150ms ease-out, color 150ms ease-out; }
+.oc-sdk-btn[data-size="xs"] { border-radius: ${smallRadius}; }
+.oc-sdk-btn[data-variant="default"] { color: ${primaryText}; background: ${mix(primary, 10, bg)}; border-color: ${mix(primary, 12)}; ${litButton} }
 .oc-sdk-btn[data-variant="default"]:hover { background: ${mix(primary, 16, bg)}; }
-.oc-sdk-btn[data-variant="default"]:active { background: ${mix(primary, 22, bg)}; }
+.oc-sdk-btn[data-variant="default"]:active { background: ${mix(primary, 22, bg)}; box-shadow: none; }
 .oc-sdk-btn[data-variant="secondary"] { background: ${secondary}; color: var(--oc-fg); }
 .oc-sdk-btn[data-variant="secondary"]:hover { background-image: linear-gradient(${hover}, ${hover}); }
 .oc-sdk-btn[data-variant="secondary"]:active { background-image: linear-gradient(${active}, ${active}); }
-.oc-sdk-btn[data-variant="outline"] { background: ${elevated}; color: ${elevatedFg}; border-color: ${border}; }
+.oc-sdk-btn[data-variant="outline"] { background: var(--oc-sdk-raised-bg); color: ${elevatedFg}; ${raised} }
 .oc-sdk-btn[data-variant="outline"]:hover { background-image: linear-gradient(${hover}, ${hover}); }
-.oc-sdk-btn[data-variant="outline"]:active { background-image: linear-gradient(${active}, ${active}); }
+.oc-sdk-btn[data-variant="outline"]:active { background-image: linear-gradient(${active}, ${active}); box-shadow: none; }
 .oc-sdk-btn[data-variant="ghost"] { background: transparent; }
 .oc-sdk-btn[data-variant="ghost"]:hover { background: ${hover}; }
 .oc-sdk-btn[data-variant="ghost"]:active { background: ${active}; }
-.oc-sdk-btn[data-variant="destructive"] { --oc-sdk-tone: ${v("status-error", "red")}; color: ${errorText}; background: ${mix("var(--oc-sdk-tone)", 7, bg)}; border-color: ${mix("var(--oc-sdk-tone)", 12)}; }
+.oc-sdk-btn[data-variant="destructive"] { --oc-sdk-tone: ${v("status-error", "red")}; color: ${errorText}; background: ${mix("var(--oc-sdk-tone)", 7, bg)}; border-color: ${mix("var(--oc-sdk-tone)", 12)}; ${litButton} }
 .oc-sdk-btn[data-variant="destructive"]:hover { background: ${mix("var(--oc-sdk-tone)", 9, bg)}; }
-.oc-sdk-btn[data-variant="destructive"]:active { background: ${mix("var(--oc-sdk-tone)", 11, bg)}; }
-.oc-sdk-btn[data-loading="true"] { opacity: .5; pointer-events: none; }
-.oc-sdk-btn > .oc-sdk-spinner-ring { width: 14px; height: 14px; }
+.oc-sdk-btn[data-variant="destructive"]:active { background: ${mix("var(--oc-sdk-tone)", 11, bg)}; box-shadow: none; }
 
-.oc-sdk-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.oc-sdk-field-label { font-size: 0.8125rem; font-weight: 500; }
-.oc-sdk-field-note { font-size: 0.75rem; color: ${muted}; }
+.oc-sdk-field-note { color: ${muted}; }
 .oc-sdk-field[data-invalid="true"] .oc-sdk-field-note { color: ${errorText}; }
-.oc-sdk-input { display: block; width: 100%; min-width: 0; height: 36px; padding: 0 12px; border: 0; border-radius: ${radius}; background: ${elevated}; color: ${elevatedFg}; font-size: 0.875rem; line-height: 1.45; appearance: none; box-shadow: inset 0 0 0 1px ${mix(border, 60)}; transition: background 150ms ease-out, box-shadow 150ms ease-out; }
-textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
+.oc-sdk-input { border-radius: ${controlRadius}; background: var(--oc-sdk-field-bg); color: ${elevatedFg}; ${field("var(--oc-sdk-edge)")} transition: background 150ms ease-out; }
 .oc-sdk-input::placeholder { color: ${muted}; }
 .oc-sdk-input:hover:not(:focus) { background-image: linear-gradient(${hover}, ${hover}); }
-.oc-sdk-input:focus, .oc-sdk-input:focus-visible { box-shadow: inset 0 0 0 2px ${focus}; }
-.oc-sdk-field[data-invalid="true"] .oc-sdk-input { box-shadow: inset 0 0 0 1px ${v("status-error", "red")}; }
-.oc-sdk-field[data-invalid="true"] .oc-sdk-input:focus { box-shadow: inset 0 0 0 2px ${v("status-error", "red")}; }
+.oc-sdk-input:focus, .oc-sdk-input:focus-visible { ${field(mix(fg, 26), "1px")} }
+.oc-sdk-field[data-invalid="true"] .oc-sdk-input, .oc-sdk-field[data-invalid="true"] .oc-sdk-input:focus { ${field(v("status-error", "red"), "1px")} }
 .oc-sdk-input[data-mono="true"] { font-family: ${mono}; }
 
-.oc-sdk-search { position: relative; min-width: 0; }
-.oc-sdk-search .oc-sdk-input { padding-left: 34px; padding-right: 34px; }
-.oc-sdk-search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: ${muted}; pointer-events: none; }
+.oc-sdk-search-icon { color: ${muted}; }
 .oc-sdk-search[data-active="true"] .oc-sdk-search-icon { color: ${primary}; }
-.oc-sdk-search-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: none; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; color: ${muted}; }
-.oc-sdk-search[data-active="true"] .oc-sdk-search-clear { display: inline-flex; }
+.oc-sdk-search-clear { border-radius: ${smallRadius}; color: ${muted}; }
 .oc-sdk-search-clear:hover { background: ${hover}; color: ${fg}; }
 
-.oc-sdk-select { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.oc-sdk-trigger { display: inline-flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 32px; padding: 0 8px 0 10px; border: 1px solid ${border}; border-radius: 6px; background: ${elevated}; color: ${elevatedFg}; font-size: 0.8125rem; text-align: left; transition: background 150ms ease-out; }
+.oc-sdk-trigger { border-radius: ${controlRadius}; background: var(--oc-sdk-raised-bg); color: ${elevatedFg}; ${raised} transition: background 150ms ease-out; }
 .oc-sdk-trigger:hover { background-image: linear-gradient(${hover}, ${hover}); }
 .oc-sdk-trigger[aria-expanded="true"] { background-image: linear-gradient(${active}, ${active}); }
-.oc-sdk-trigger-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-sdk-trigger-value[data-empty="true"] { color: ${muted}; }
-.oc-sdk-trigger-chevron { flex: 0 0 auto; color: ${muted}; }
-.oc-sdk-popup { --surface-foreground: ${elevatedFg}; position: fixed; z-index: 50; display: flex; flex-direction: column; gap: 2px; min-width: 160px; max-width: calc(100vw - 16px); max-height: min(320px, calc(100vh - 16px)); overflow: auto; padding: 4px; border: 1px solid ${mix(border, 60)}; border-radius: 12px; background: ${elevated}; color: ${elevatedFg}; box-shadow: 0 8px 24px ${mix(fg, 12)}; }
-.oc-sdk-popup-search { flex: 0 0 auto; padding: 2px 2px 4px; }
-.oc-sdk-popup-search .oc-sdk-input { height: 32px; font-size: 0.8125rem; }
-.oc-sdk-option { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 8px; font-size: 0.8125rem; text-align: left; }
+.oc-sdk-trigger-chevron { color: ${muted}; }
+/* The app's floating level: the glass edge (a hairline ring and a lit top line, dark outside and light inside in dark themes) over soft shadows. The outer ring is the border, over the page like the app's. */
+.oc-sdk-popup { --surface-foreground: ${elevatedFg}; border-color: var(--oc-sdk-float-edge); border-radius: 12px; background: ${elevated}; background-clip: padding-box; color: ${elevatedFg}; box-shadow: var(--oc-sdk-float); }
+.oc-sdk-option { border-radius: 8px; }
 .oc-sdk-option[data-active="true"] { background: ${hover}; }
-.oc-sdk-option[aria-selected="true"] { background: ${selection}; color: ${selectionFg}; }
+/* A selected option shows a check mark in the text colour, like the app's own pickers. Options without the mark come
+   from bundles built before it existed and keep the selection fill as their only sign of the choice. */
+.oc-sdk-option[aria-selected="true"]:not([data-mark]) { background: ${selection}; color: ${selectionFg}; }
+.oc-sdk-option-check { color: ${fg}; }
 .oc-sdk-option[data-destructive="true"] { color: ${errorText}; }
 .oc-sdk-option[data-destructive="true"][data-active="true"] { background: ${mix(v("status-error", "red"), 10)}; }
-.oc-sdk-option-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oc-sdk-option-hint { flex: 0 0 auto; font-size: 0.75rem; color: ${muted}; }
-.oc-sdk-option-check { flex: 0 0 auto; width: 12px; }
-.oc-sdk-popup-empty { padding: 8px; font-size: 0.8125rem; color: ${muted}; }
+.oc-sdk-option-hint { color: ${muted}; }
+.oc-sdk-popup-empty { color: ${muted}; }
 
-.oc-sdk-check { display: inline-flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; }
-.oc-sdk-check-box { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-top: 3px; border: 1px solid ${border}; border-radius: 4px; color: ${primary}; transition: border-color 150ms ease-out; }
-.oc-sdk-check[aria-checked="true"] .oc-sdk-check-box { border-color: ${mix(primary, 65, border)}; }
-.oc-sdk-check-box > svg { display: none; }
-.oc-sdk-check[aria-checked="true"] .oc-sdk-check-box > svg { display: block; }
-.oc-sdk-check-thumb { flex: 0 0 auto; position: relative; width: 36px; height: 20px; border-radius: 9999px; background: ${border}; transition: background 150ms ease-out; }
-.oc-sdk-check-thumb::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 9999px; background: ${bg}; transition: transform 150ms ease-out; }
+/* Checked stays neutral: the mark carries the state, and the primary colour stays with primary actions. */
+.oc-sdk-check-box { border-color: ${border}; border-radius: 4px; color: ${fg}; transition: border-color 150ms ease-out; }
+.oc-sdk-check[aria-checked="true"] .oc-sdk-check-box { border-color: ${mix(fg, 60, border)}; }
+.oc-sdk-check-thumb { border-radius: 9999px; background: ${border}; transition: background 150ms ease-out; }
+.oc-sdk-check-thumb::after { border-radius: 9999px; background: ${bg}; transition: transform 150ms ease-out; }
 .oc-sdk-check[aria-checked="true"] .oc-sdk-check-thumb { background: ${primary}; }
-.oc-sdk-check[aria-checked="true"] .oc-sdk-check-thumb::after { transform: translateX(16px); }
+.oc-sdk-check[aria-checked="true"] .oc-sdk-check-thumb::after { transform: translateX(var(--oc-sdk-thumb-travel, 16px)); }
 .oc-sdk-check:focus-visible { box-shadow: none; }
-.oc-sdk-check:focus-visible .oc-sdk-check-box, .oc-sdk-check:focus-visible .oc-sdk-check-thumb { ${focusRing} }
-.oc-sdk-check-text { display: flex; flex-direction: column; min-width: 0; }
-.oc-sdk-check-label { font-size: 0.875rem; }
-.oc-sdk-check-desc { font-size: 0.75rem; color: ${muted}; }
+.oc-sdk-check:focus-visible .oc-sdk-check-box, .oc-sdk-check:focus-visible .oc-sdk-check-thumb { ${focusFill} }
+.oc-sdk-check-desc { color: ${muted}; }
 
-.oc-sdk-tabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; max-width: 100%; overflow: auto; }
-.oc-sdk-tabs[data-track="true"] { background: ${mix(fg, 4)}; }
-.oc-sdk-tab { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; font-size: 0.8125rem; font-weight: 500; color: ${muted}; white-space: nowrap; transition: color 150ms ease-out, background 150ms ease-out; }
+.oc-sdk-tabs { border-radius: 10px; }
+.oc-sdk-tabs[data-track="true"] { background: ${mix(fg, 4)}; box-shadow: inset 0 1px 2px 0 rgb(0 0 0 / 0.16); }
+.oc-sdk-tab { border-radius: 8px; color: ${muted}; transition: color 150ms ease-out, background 150ms ease-out; }
 .oc-sdk-tab:hover { color: ${fg}; }
 .oc-sdk-tab[aria-selected="true"] { color: ${selectionFg}; background: ${selection}; border-color: ${border}; }
-.oc-sdk-tab-count { font-size: 0.75rem; font-variant-numeric: tabular-nums; color: ${muted}; }
+.oc-sdk-tabs[data-track="true"] .oc-sdk-tab[aria-selected="true"] { color: ${elevatedFg}; background: var(--oc-sdk-raised-bg); ${raised} }
+.oc-sdk-tab-count { color: ${muted}; }
 
-.oc-sdk-badge { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 9999px; font-size: 11px; font-weight: 500; line-height: 16px; white-space: nowrap; background: ${hover}; color: ${muted}; }
+/* The app's neutral badge: a step of the text colour, the same in every theme. */
+.oc-sdk-badge { border-radius: 9999px; background: ${mix(fg, 6)}; color: ${muted}; }
 .oc-sdk-badge[data-tone] { color: var(--oc-sdk-tone-text, var(--oc-sdk-tone)); background: ${mix("var(--oc-sdk-tone)", 15)}; }
 
-.oc-sdk-list { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.oc-sdk-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 6px; text-align: left; transition: background 120ms ease-out; }
+.oc-sdk-row { border-radius: 6px; transition: background 120ms ease-out; }
 .oc-sdk-row:hover, .oc-sdk-row[data-active="true"] { background: ${hover}; }
 .oc-sdk-row[aria-selected="true"] { background: ${selection}; color: ${selectionFg}; }
-.oc-sdk-row-lead { flex: 0 0 auto; width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ${mono}; font-size: 0.75rem; color: ${muted}; }
-.oc-sdk-row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.oc-sdk-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oc-sdk-row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: ${muted}; }
-.oc-sdk-row-meta { flex: 0 0 auto; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: ${muted}; }
+.oc-sdk-row-lead { font-family: ${mono}; color: ${muted}; }
+.oc-sdk-row-sub { color: ${muted}; }
+.oc-sdk-row-meta { color: ${muted}; }
 .oc-sdk-row[aria-selected="true"] .oc-sdk-row-lead, .oc-sdk-row[aria-selected="true"] .oc-sdk-row-sub, .oc-sdk-row[aria-selected="true"] .oc-sdk-row-meta { color: inherit; opacity: .75; }
-.oc-sdk-list-empty { padding: 16px 8px; text-align: center; font-size: 0.8125rem; color: ${muted}; }
+.oc-sdk-list-empty { color: ${muted}; }
 
-.oc-sdk-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 40px 16px; text-align: center; }
-.oc-sdk-empty-title { margin: 0; font-size: 0.8125rem; font-weight: 600; }
-.oc-sdk-empty-body { margin: 0; max-width: 32rem; font-size: 0.8125rem; color: ${muted}; }
-.oc-sdk-empty-action { margin-top: 12px; }
+.oc-sdk-empty-body { color: ${muted}; }
 
-@keyframes oc-sdk-spin { to { transform: rotate(360deg); } }
-.oc-sdk-spinner { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: ${muted}; }
-.oc-sdk-spinner-ring { width: 16px; height: 16px; border: 2px solid ${border}; border-top-color: ${primary}; border-radius: 9999px; animation: oc-sdk-spin .8s linear infinite; }
-.oc-sdk-spinner[data-size="sm"] .oc-sdk-spinner-ring { width: 12px; height: 12px; }
+.oc-sdk-spinner { color: ${muted}; }
+.oc-sdk-spinner-ring { border-color: ${border}; border-top-color: ${primary}; border-radius: 9999px; }
 
-.oc-sdk-banner { display: flex; align-items: flex-start; gap: 12px; padding: 8px 12px; border: 1px solid ${mix("var(--oc-sdk-tone)", 40)}; border-radius: 8px; background: ${mix("var(--oc-sdk-tone)", 10)}; }
-.oc-sdk-banner-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.oc-sdk-banner-title { font-size: 0.8125rem; font-weight: 500; color: var(--oc-sdk-tone-text, var(--oc-sdk-tone)); }
-.oc-sdk-banner-body { font-size: 0.8125rem; color: ${muted}; }
-.oc-sdk-banner-action { flex: 0 0 auto; }
+/* Set apart by its tint alone, like the app's banners. */
+.oc-sdk-banner { border-color: transparent; border-radius: 8px; background: ${mix("var(--oc-sdk-tone)", 10)}; }
+.oc-sdk-banner-title { color: var(--oc-sdk-tone-text, var(--oc-sdk-tone)); }
+.oc-sdk-banner-body { color: ${muted}; }
 
-.oc-sdk-separator { display: flex; align-items: center; gap: 8px; width: 100%; margin: 8px 0; font-size: 0.75rem; color: ${muted}; }
-.oc-sdk-separator::before, .oc-sdk-separator::after { content: ""; flex: 1 1 auto; height: 1px; background: ${mix(border, 40)}; }
-.oc-sdk-separator[data-labeled="false"]::after { display: none; }
-.oc-sdk-popup > .oc-sdk-separator { margin: 4px 0; }
+.oc-sdk-separator { color: ${muted}; }
+.oc-sdk-separator::before, .oc-sdk-separator::after { background: ${mix(border, 40)}; }
 
-.oc-sdk-progress { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.oc-sdk-progress-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: ${muted}; font-variant-numeric: tabular-nums; }
-.oc-sdk-progress-track { height: 6px; border-radius: 9999px; background: ${border}; overflow: hidden; }
-.oc-sdk-progress-fill { height: 100%; border-radius: 9999px; background: var(--oc-sdk-tone, ${primary}); transform-origin: left; transition: transform 200ms ease-out; }
+.oc-sdk-progress-label { color: ${muted}; }
+/* The app's progress: a groove a step of the text colour, green once done. Older bundles mark done only through aria-valuenow. */
+.oc-sdk-progress-track { border-radius: 9999px; background: ${mix(fg, 6)}; }
+.oc-sdk-progress-fill { border-radius: 9999px; background: var(--oc-sdk-tone, ${primary}); }
+.oc-sdk-progress-track[aria-valuenow="100"] > .oc-sdk-progress-fill:not([data-tone]) { background: ${v("status-success", "currentColor")}; }
+.oc-sdk-progress[data-done="true"] .oc-sdk-progress-value { color: ${v("success-text", "inherit")}; }
 
-.oc-sdk-menu { position: relative; display: inline-flex; }
-
-.oc-sdk-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .oc-sdk-text a { color: ${primaryText}; text-decoration: underline; text-underline-offset: 2px; }
-.oc-sdk-text img { display: block; max-width: 100%; margin: 8px 0; border-radius: 8px; border: 1px solid ${mix(border, 60)}; }
+.oc-sdk-text img { border-radius: 8px; border: 1px solid ${mix(border, 60)}; }
 `;
+  var UI_CSS = `
+${GUEST_SCROLLBAR_CSS}
+${UI_SIZE_CSS}
+${GUEST_UI_LOOK_CSS}`;
 
-  // node_modules/@openchamber/sdk/dist/api-version.js
-  var OPENCHAMBER_SDK_CHANNEL = "openchamber.sdk";
-  var OPENCHAMBER_SDK_API_VERSION = 1;
+  // panel/i18n.ts
+  var zh = {
+    // shell / common
+    "Loading\u2026": "\u52A0\u8F7D\u4E2D\u2026",
+    "Loading projects\u2026": "\u6B63\u5728\u52A0\u8F7D\u9879\u76EE\u2026",
+    "Working\u2026": "\u5904\u7406\u4E2D\u2026",
+    "Checking\u2026": "\u68C0\u67E5\u4E2D\u2026",
+    "Retry": "\u91CD\u8BD5",
+    "Add": "\u6DFB\u52A0",
+    "Preview": "\u9884\u89C8",
+    "Checking that the file is accessible\u2026": "\u6B63\u5728\u68C0\u67E5\u6587\u4EF6\u662F\u5426\u53EF\u8BBF\u95EE\u2026",
+    "Checking the preview dev server\u2026": "\u6B63\u5728\u68C0\u67E5\u9884\u89C8\u5F00\u53D1\u670D\u52A1\u5668\u2026",
+    "Still checking. Close this menu to cancel, then retry.": "\u4ECD\u5728\u68C0\u67E5\u3002\u5173\u95ED\u6B64\u83DC\u5355\u53EF\u53D6\u6D88\uFF0C\u7136\u540E\u91CD\u8BD5\u3002",
+    "This is taking longer than expected. Close the reference menu to cancel, then retry.": "\u7528\u65F6\u8D85\u51FA\u9884\u671F\u3002\u5173\u95ED\u5F15\u7528\u83DC\u5355\u53EF\u53D6\u6D88\uFF0C\u7136\u540E\u91CD\u8BD5\u3002",
+    "Wait for the reference to finish checking": "\u7B49\u5F85\u5F15\u7528\u68C0\u67E5\u5B8C\u6210",
+    "Design Studio": "\u8BBE\u8BA1\u5DE5\u4F5C\u5BA4",
+    "Design Mode": "\u8BBE\u8BA1\u6A21\u5F0F",
+    "Design brief": "\u8BBE\u8BA1\u7B80\u62A5",
+    "Design types": "\u8BBE\u8BA1\u7C7B\u578B",
+    "Design systems": "\u8BBE\u8BA1\u7CFB\u7EDF",
+    "Working directory": "\u5DE5\u4F5C\u76EE\u5F55",
+    "File path": "\u6587\u4EF6\u8DEF\u5F84",
+    "Your design work": "\u4F60\u7684\u8BBE\u8BA1\u6210\u679C",
+    "Ideas": "\u521B\u610F\u793A\u4F8B",
+    "Show all": "\u663E\u793A\u5168\u90E8",
+    "Show every design project and chat": "\u663E\u793A\u6240\u6709\u8BBE\u8BA1\u9879\u76EE\u548C\u4F1A\u8BDD",
+    "Open sessions": "\u6253\u5F00\u4F1A\u8BDD",
+    "Choose a design system": "\u9009\u62E9\u8BBE\u8BA1\u7CFB\u7EDF",
+    "Choose the design type": "\u9009\u62E9\u8BBE\u8BA1\u7C7B\u578B",
+    "Choose the working directory": "\u9009\u62E9\u5DE5\u4F5C\u76EE\u5F55",
+    "Start the design session": "\u542F\u52A8\u8BBE\u8BA1\u4F1A\u8BDD",
+    "Starting the design session\u2026": "\u6B63\u5728\u542F\u52A8\u8BBE\u8BA1\u4F1A\u8BDD\u2026",
+    "Add a reference": "\u6DFB\u52A0\u5F15\u7528",
+    "Add references by \u2318-clicking an element in the live preview window.": "\u5728\u5B9E\u65F6\u9884\u89C8\u7A97\u53E3\u4E2D\u6309\u4F4F \u2318 \u70B9\u51FB\u5143\u7D20\u5373\u53EF\u6DFB\u52A0\u5F15\u7528\u3002",
+    "References included with this design brief": "\u6B64\u8BBE\u8BA1\u7B80\u62A5\u4E2D\u5305\u542B\u7684\u5F15\u7528",
+    "Register or select a project to add references": "\u5148\u6CE8\u518C\u6216\u9009\u62E9\u9879\u76EE\uFF0C\u518D\u6DFB\u52A0\u5F15\u7528",
+    "Register or select a project to add references.": "\u5148\u6CE8\u518C\u6216\u9009\u62E9\u9879\u76EE\uFF0C\u518D\u6DFB\u52A0\u5F15\u7528\u3002",
+    "Register or select a project, then paste the file path again.": "\u5148\u6CE8\u518C\u6216\u9009\u62E9\u9879\u76EE\uFF0C\u7136\u540E\u91CD\u65B0\u7C98\u8D34\u6587\u4EF6\u8DEF\u5F84\u3002",
+    "Paste a project-relative or full file path.": "\u7C98\u8D34\u9879\u76EE\u76F8\u5BF9\u8DEF\u5F84\u6216\u5B8C\u6574\u6587\u4EF6\u8DEF\u5F84\u3002",
+    "Paste a project-relative or full path. Files are referenced, never uploaded.": "\u7C98\u8D34\u9879\u76EE\u76F8\u5BF9\u8DEF\u5F84\u6216\u5B8C\u6574\u8DEF\u5F84\u3002\u6587\u4EF6\u4EC5\u88AB\u5F15\u7528\uFF0C\u4E0D\u4F1A\u4E0A\u4F20\u3002",
+    "Paste an accessible file path using + \u2192 File path. Dropped filenames do not include their filesystem path.": "\u8BF7\u901A\u8FC7 + \u2192 \u6587\u4EF6\u8DEF\u5F84\u7C98\u8D34\u53EF\u8BBF\u95EE\u7684\u6587\u4EF6\u8DEF\u5F84\u3002\u62D6\u5165\u7684\u6587\u4EF6\u540D\u4E0D\u5305\u542B\u6587\u4EF6\u7CFB\u7EDF\u8DEF\u5F84\u3002",
+    "File reference added to the composer.": "\u6587\u4EF6\u5F15\u7528\u5DF2\u6DFB\u52A0\u5230\u8F93\u5165\u6846\u3002",
+    "Project reference added to the composer.": "\u9879\u76EE\u5F15\u7528\u5DF2\u6DFB\u52A0\u5230\u8F93\u5165\u6846\u3002",
+    "Reference added to the chat composer.": "\u5F15\u7528\u5DF2\u6DFB\u52A0\u5230\u5BF9\u8BDD\u8F93\u5165\u6846\u3002",
+    "Design session started \u2014 its controls are in Work Status.": "\u8BBE\u8BA1\u4F1A\u8BDD\u5DF2\u542F\u52A8\u2014\u2014\u63A7\u5236\u9879\u4F4D\u4E8E\u201C\u5DE5\u4F5C\u72B6\u6001\u201D\u4E2D\u3002",
+    "Good work starts here": "\u597D\u4F5C\u54C1\u4ECE\u8FD9\u91CC\u5F00\u59CB",
+    "Let's create ": "\u8BA9\u6211\u4EEC\u521B\u5EFA",
+    "No design system": "\u65E0\u8BBE\u8BA1\u7CFB\u7EDF",
+    "No design systems match your search.": "\u6CA1\u6709\u7B26\u5408\u641C\u7D22\u6761\u4EF6\u7684\u8BBE\u8BA1\u7CFB\u7EDF\u3002",
+    "Start from scratch \u2014 no preset. The design system comes out of the brief.": "\u4ECE\u96F6\u5F00\u59CB\u2014\u2014\u4E0D\u4F7F\u7528\u9884\u8BBE\u3002\u8BBE\u8BA1\u7CFB\u7EDF\u7531\u7B80\u62A5\u751F\u6210\u3002",
+    "Custom design systems are not available yet": "\u81EA\u5B9A\u4E49\u8BBE\u8BA1\u7CFB\u7EDF\u5C1A\u672A\u5F00\u653E",
+    "Create a design system": "\u521B\u5EFA\u8BBE\u8BA1\u7CFB\u7EDF",
+    "Search design systems": "\u641C\u7D22\u8BBE\u8BA1\u7CFB\u7EDF",
+    "Start preview dev server": "\u542F\u52A8\u9884\u89C8\u5F00\u53D1\u670D\u52A1\u5668",
+    "Stop preview dev server": "\u505C\u6B62\u9884\u89C8\u5F00\u53D1\u670D\u52A1\u5668",
+    "Preview dev server is running.": "\u9884\u89C8\u5F00\u53D1\u670D\u52A1\u5668\u6B63\u5728\u8FD0\u884C\u3002",
+    "Preview dev server started.": "\u9884\u89C8\u5F00\u53D1\u670D\u52A1\u5668\u5DF2\u542F\u52A8\u3002",
+    "Preview dev server stopped.": "\u9884\u89C8\u5F00\u53D1\u670D\u52A1\u5668\u5DF2\u505C\u6B62\u3002",
+    "Preview dev server status unavailable \u2014 click to retry.": "\u65E0\u6CD5\u83B7\u53D6\u9884\u89C8\u5F00\u53D1\u670D\u52A1\u5668\u72B6\u6001\u2014\u2014\u70B9\u51FB\u91CD\u8BD5\u3002",
+    "Preview dev server error \u2014 click to retry": "\u9884\u89C8\u5F00\u53D1\u670D\u52A1\u5668\u51FA\u9519\u2014\u2014\u70B9\u51FB\u91CD\u8BD5",
+    "Could not start the preview dev server.": "\u65E0\u6CD5\u542F\u52A8\u9884\u89C8\u5F00\u53D1\u670D\u52A1\u5668\u3002",
+    "Another active design session is using this preview server.": "\u53E6\u4E00\u4E2A\u6B63\u5728\u8FDB\u884C\u7684\u8BBE\u8BA1\u4F1A\u8BDD\u6B63\u5728\u4F7F\u7528\u6B64\u9884\u89C8\u670D\u52A1\u5668\u3002",
+    "Could not verify other design sessions \u2014 the queued stop stays pending.": "\u65E0\u6CD5\u786E\u8BA4\u5176\u4ED6\u8BBE\u8BA1\u4F1A\u8BDD\u2014\u2014\u5DF2\u6392\u961F\u505C\u6B62\u64CD\u4F5C\u4ECD\u5F85\u5904\u7406\u3002",
+    "Could not verify other design sessions \u2014 the preview server was left running.": "\u65E0\u6CD5\u786E\u8BA4\u5176\u4ED6\u8BBE\u8BA1\u4F1A\u8BDD\u2014\u2014\u9884\u89C8\u670D\u52A1\u5668\u4FDD\u6301\u8FD0\u884C\u3002",
+    "No preview dev server to stop.": "\u6CA1\u6709\u53EF\u505C\u6B62\u7684\u9884\u89C8\u5F00\u53D1\u670D\u52A1\u5668\u3002",
+    "The service did not record this server; it was not started by Design Studio.": "\u672C\u5730\u670D\u52A1\u672A\u8BB0\u5F55\u6B64\u670D\u52A1\u5668\uFF1B\u5B83\u4E0D\u662F\u7531\u8BBE\u8BA1\u5DE5\u4F5C\u5BA4\u542F\u52A8\u7684\u3002",
+    "Session is busy again \u2014 the queued stop was cancelled.": "\u4F1A\u8BDD\u518D\u6B21\u5FD9\u788C\u2014\u2014\u5DF2\u53D6\u6D88\u6392\u961F\u7684\u505C\u6B62\u64CD\u4F5C\u3002",
+    "Session is busy \u2014 stop queued for when it becomes idle.": "\u4F1A\u8BDD\u6B63\u5728\u5FD9\u788C\u2014\u2014\u505C\u6B62\u64CD\u4F5C\u5DF2\u6392\u961F\uFF0C\u5F85\u7A7A\u95F2\u65F6\u6267\u884C\u3002",
+    "Design Mode is off.": "\u8BBE\u8BA1\u6A21\u5F0F\u5DF2\u5173\u95ED\u3002",
+    "Design Mode is off \u2014 click to turn it on": "\u8BBE\u8BA1\u6A21\u5F0F\u5DF2\u5173\u95ED\u2014\u2014\u70B9\u51FB\u5F00\u542F",
+    "Design Mode is on \u2014 click to turn it off": "\u8BBE\u8BA1\u6A21\u5F0F\u5DF2\u5F00\u542F\u2014\u2014\u70B9\u51FB\u5173\u95ED",
+    "Design Mode: ON": "\u8BBE\u8BA1\u6A21\u5F0F\uFF1A\u5F00\u542F",
+    "Design Mode: OFF": "\u8BBE\u8BA1\u6A21\u5F0F\uFF1A\u5173\u95ED",
+    "\u2318-click an element to add a reference": "\u6309\u4F4F \u2318 \u70B9\u51FB\u5143\u7D20\u4EE5\u6DFB\u52A0\u5F15\u7528",
+    // status row / list states from api.ts
+    "No project open": "\u672A\u6253\u5F00\u9879\u76EE",
+    "No config yet": "\u5C1A\u65E0\u914D\u7F6E",
+    "Design ready": "\u8BBE\u8BA1\u5DF2\u5C31\u7EEA",
+    "Window open": "\u7A97\u53E3\u5DF2\u6253\u5F00",
+    "Window closed": "\u7A97\u53E3\u5DF2\u5173\u95ED",
+    "References need an http(s) url from .design-studio.json.": "\u5F15\u7528\u9700\u8981 .design-studio.json \u4E2D\u7684 http(s) \u5730\u5740\u3002",
+    "Dev server started \xB7 window open": "\u5F00\u53D1\u670D\u52A1\u5668\u5DF2\u542F\u52A8 \xB7 \u7A97\u53E3\u5DF2\u6253\u5F00",
+    "Design session \xB7 no .design-studio.json url yet": "\u8BBE\u8BA1\u4F1A\u8BDD \xB7 \u5C1A\u65E0 .design-studio.json \u5730\u5740",
+    "no page open": "\u672A\u6253\u5F00\u9875\u9762",
+    "no url": "\u65E0\u5730\u5740",
+    "no other session": "\u65E0\u5176\u4ED6\u4F1A\u8BDD",
+    "project exists": "\u9879\u76EE\u5DF2\u5B58\u5728",
+    "Starting dev server\u2026": "\u6B63\u5728\u542F\u52A8\u5F00\u53D1\u670D\u52A1\u5668\u2026",
+    "Design mode is off \u2014 start a design session to pick elements": "\u8BBE\u8BA1\u6A21\u5F0F\u5DF2\u5173\u95ED\u2014\u2014\u542F\u52A8\u8BBE\u8BA1\u4F1A\u8BDD\u540E\u5373\u53EF\u9009\u53D6\u5143\u7D20",
+    "No .design-studio.json here \u2014 Design Studio isn't set up in this project.": "\u6B64\u9879\u76EE\u6CA1\u6709 .design-studio.json\u2014\u2014\u8BBE\u8BA1\u5DE5\u4F5C\u5BA4\u5C1A\u672A\u914D\u7F6E\u3002",
+    "No .design-studio.json url for this project \u2014 add one, or turn the dev server on first": "\u6B64\u9879\u76EE\u6CA1\u6709 .design-studio.json \u5730\u5740\u2014\u2014\u8BF7\u6DFB\u52A0\u5730\u5740\uFF0C\u6216\u5148\u542F\u52A8\u5F00\u53D1\u670D\u52A1\u5668",
+    "No design work yet. Create one above.": "\u5C1A\u65E0\u8BBE\u8BA1\u6210\u679C\u3002\u8BF7\u5728\u4E0A\u65B9\u521B\u5EFA\u3002",
+    "Design Studio opens from the sidebar.": "\u8BBE\u8BA1\u5DE5\u4F5C\u5BA4\u4ECE\u4FA7\u8FB9\u680F\u6253\u5F00\u3002",
+    "Extension pages \u2192 Design Studio": "\u6269\u5C55\u9875\u9762 \u2192 \u8BBE\u8BA1\u5DE5\u4F5C\u5BA4",
+    "Add this folder to AiWorker as a project first \u2014 design sessions live in registered projects.": "\u8BF7\u5148\u628A\u6B64\u6587\u4EF6\u5939\u4F5C\u4E3A\u9879\u76EE\u6DFB\u52A0\u5230 AiWorker\u2014\u2014\u8BBE\u8BA1\u4F1A\u8BDD\u4EC5\u5B58\u5728\u4E8E\u5DF2\u6CE8\u518C\u7684\u9879\u76EE\u4E2D\u3002",
+    "Could not load projects.": "\u65E0\u6CD5\u52A0\u8F7D\u9879\u76EE\u3002",
+    "Could not open the window": "\u65E0\u6CD5\u6253\u5F00\u7A97\u53E3",
+    "Fix contrast": "\u4FEE\u6B63\u5BF9\u6BD4\u5EA6",
+    "Current styles:": "\u5F53\u524D\u6837\u5F0F\uFF1A",
+    "Reference from Design Studio": "\u6765\u81EA\u8BBE\u8BA1\u5DE5\u4F5C\u5BA4\u7684\u5F15\u7528",
+    "Not a registered project": "\u4E0D\u662F\u5DF2\u6CE8\u518C\u7684\u9879\u76EE",
+    "No design sessions in this project yet.": "\u6B64\u9879\u76EE\u5C1A\u65E0\u8BBE\u8BA1\u4F1A\u8BDD\u3002",
+    "No registered projects yet.": "\u5C1A\u65E0\u5DF2\u6CE8\u518C\u7684\u9879\u76EE\u3002",
+    "Showing": "\u6B63\u5728\u663E\u793A",
+    // idea cards (titles and descriptions; their prompts stay English for the model)
+    "Gamified Habit App": "\u6E38\u620F\u5316\u4E60\u60EF\u5E94\u7528",
+    "Daily streaks with playful rewards": "\u6BCF\u65E5\u8FDE\u7EED\u6253\u5361\u4E0E\u8DA3\u5473\u5956\u52B1",
+    "Interactive Dashboard": "\u4EA4\u4E92\u5F0F\u4EEA\u8868\u76D8",
+    "Live metrics, filters and charts": "\u5B9E\u65F6\u6307\u6807\u3001\u7B5B\u9009\u4E0E\u56FE\u8868",
+    "Booking Flow": "\u9884\u7EA6\u6D41\u7A0B",
+    "Pick a slot, confirm, pay": "\u9009\u62E9\u65F6\u6BB5\u3001\u786E\u8BA4\u5E76\u652F\u4ED8",
+    "Luxury Property Website": "\u9AD8\u7AEF\u623F\u4EA7\u7F51\u7AD9",
+    "Elegant listings and detail pages": "\u7CBE\u81F4\u7684\u623F\u6E90\u5217\u8868\u4E0E\u8BE6\u60C5\u9875",
+    "Product Pricing Page": "\u4EA7\u54C1\u5B9A\u4EF7\u9875",
+    "Three tiers, clear comparison": "\u4E09\u6863\u5957\u9910\uFF0C\u5BF9\u6BD4\u6E05\u6670",
+    "Marketing Landing Page": "\u8425\u9500\u843D\u5730\u9875",
+    "Hero, features and a call to action": "\u4E3B\u89C6\u89C9\u3001\u529F\u80FD\u4EAE\u70B9\u4E0E\u884C\u52A8\u53F7\u53EC",
+    "New Hire Onboarding Guide": "\u65B0\u5458\u5DE5\u5165\u804C\u6307\u5357",
+    "A welcome deck for the first week": "\u7B2C\u4E00\u5468\u7684\u6B22\u8FCE\u6F14\u793A\u6587\u7A3F",
+    "Q3 Product Review": "\u7B2C\u4E09\u5B63\u5EA6\u4EA7\u54C1\u590D\u76D8",
+    "Results, learnings and next bets": "\u6210\u679C\u3001\u7ECF\u9A8C\u4E0E\u4E0B\u4E00\u6B65\u6295\u5165",
+    "Sales Pitch": "\u9500\u552E\u63D0\u6848",
+    "Problem, solution, proof, pricing": "\u95EE\u9898\u3001\u65B9\u6848\u3001\u8BC1\u660E\u3001\u5B9A\u4EF7",
+    "Checkout Flow": "\u7ED3\u7B97\u6D41\u7A0B",
+    "Cart to confirmation, boxes only": "\u4ECE\u8D2D\u7269\u8F66\u5230\u786E\u8BA4\uFF0C\u4EC5\u7EBF\u6846",
+    "Onboarding Steps": "\u65B0\u624B\u5F15\u5BFC\u6B65\u9AA4",
+    "Sign-up to first value": "\u4ECE\u6CE8\u518C\u5230\u9996\u6B21\u4F53\u9A8C\u4EF7\u503C",
+    "App Navigation": "\u5E94\u7528\u5BFC\u822A",
+    "Tabs, menus and top-level screens": "\u6807\u7B7E\u3001\u83DC\u5355\u4E0E\u9876\u5C42\u9875\u9762",
+    "Marketing Page": "\u8425\u9500\u9875\u9762",
+    "A single page that sells": "\u4E00\u4E2A\u80FD\u8BF4\u670D\u7528\u6237\u7684\u9875\u9762",
+    "Mobile App": "\u79FB\u52A8\u5E94\u7528",
+    "A multi-screen product": "\u591A\u5C4F\u5E55\u4EA7\u54C1",
+    "Data Tool": "\u6570\u636E\u5DE5\u5177",
+    "A dashboard or console": "\u4EEA\u8868\u76D8\u6216\u63A7\u5236\u53F0",
+    // design type labels and fidelity hints
+    "Wireframe": "\u7EBF\u6846\u56FE",
+    "Hi-fi screens": "\u9AD8\u4FDD\u771F\u754C\u9762",
+    "Prototype": "\u4EA4\u4E92\u539F\u578B",
+    "Slide deck": "\u6F14\u793A\u6587\u7A3F",
+    "Custom": "\u81EA\u5B9A\u4E49",
+    "wireframe": "\u7EBF\u6846\u56FE",
+    "hi-fi": "\u9AD8\u4FDD\u771F",
+    "prototype": "\u4EA4\u4E92\u539F\u578B",
+    "deck": "\u6F14\u793A\u6587\u7A3F",
+    "custom": "\u81EA\u5B9A\u4E49",
+    "auto": "\u81EA\u52A8"
+  };
+  var patterns = [
+    [/^Window open · (.*) — (.*)$/, (m) => `\u7A97\u53E3\u5DF2\u6253\u5F00 \xB7 ${m[1]} \u2014 ${m[2]}`],
+    [/^Window open · (.*)$/, (m) => `\u7A97\u53E3\u5DF2\u6253\u5F00 \xB7 ${m[1]}`],
+    [/^Design session · \.design-studio\.json found · (.*)$/, (m) => `\u8BBE\u8BA1\u4F1A\u8BDD \xB7 \u5DF2\u627E\u5230 .design-studio.json \xB7 ${m[1]}`],
+    [/^Could not open (.*)$/, (m) => `\u65E0\u6CD5\u6253\u5F00 ${m[1]}`],
+    [/^Could not start session: (.*)$/, (m) => `\u65E0\u6CD5\u542F\u52A8\u4F1A\u8BDD\uFF1A${m[1]}`],
+    [/^Focus failed: (.*)$/, (m) => `\u805A\u7126\u7A97\u53E3\u5931\u8D25\uFF1A${m[1]}`],
+    [/^Could not attach: (.*)$/, (m) => `\u65E0\u6CD5\u9644\u52A0\u5F15\u7528\uFF1A${m[1]}`],
+    [/^Config error: (.*)$/, (m) => `\u914D\u7F6E\u8BFB\u53D6\u5931\u8D25\uFF1A${m[1]}`],
+    [/^Local service not ready: (.*)$/, (m) => `\u672C\u5730\u670D\u52A1\u5C1A\u672A\u5C31\u7EEA\uFF1A${m[1]}`],
+    [/^Could not stop the preview: (.*)$/, (m) => `\u65E0\u6CD5\u505C\u6B62\u9884\u89C8\uFF1A${m[1]}`],
+    [/^Could not list projects: (.*)$/, (m) => `\u65E0\u6CD5\u5217\u51FA\u9879\u76EE\uFF1A${m[1]}`],
+    [/^Could not load design chats for (.*)\.$/, (m) => `\u65E0\u6CD5\u52A0\u8F7D\u4EE5\u4E0B\u9879\u76EE\u7684\u8BBE\u8BA1\u4F1A\u8BDD\uFF1A${m[1]}\u3002`],
+    [/^Could not read \.design-studio\.json: (.*)$/, (m) => `\u65E0\u6CD5\u8BFB\u53D6 .design-studio.json\uFF1A${m[1]}`],
+    [/^The brief was sent, but the chat could not open\. (.*)$/, (m) => `\u7B80\u62A5\u5DF2\u53D1\u9001\uFF0C\u4F46\u5BF9\u8BDD\u672A\u80FD\u6253\u5F00\u3002${m[1]}`],
+    [/^Project scaffolded at (.*)$/, (m) => `\u9879\u76EE\u811A\u624B\u67B6\u5DF2\u521B\u5EFA\u4E8E ${m[1]}`],
+    [/^The design brief was not sent\. Choose a model in AiWorker, then try again\. Your draft is unchanged\.$/, () => "\u8BBE\u8BA1\u7B80\u62A5\u672A\u53D1\u9001\u3002\u8BF7\u5728 AiWorker \u4E2D\u9009\u62E9\u6A21\u578B\u540E\u91CD\u8BD5\u3002\u8349\u7A3F\u5DF2\u4FDD\u7559\u3002"],
+    [/^The design brief was not sent \((.*)\)\. Your draft is unchanged; try again\.$/, (m) => `\u8BBE\u8BA1\u7B80\u62A5\u672A\u53D1\u9001\uFF08${m[1]}\uFF09\u3002\u8349\u7A3F\u5DF2\u4FDD\u7559\uFF0C\u8BF7\u91CD\u8BD5\u3002`],
+    [/^(.*)\nSource: (.*)$/, (m) => `${m[1]}
+\u6765\u6E90\uFF1A${m[2]}`],
+    [/^(.*); source: (.*)\. Show full path$/, (m) => `${m[1]}\uFF1B\u6765\u6E90\uFF1A${m[2]}\u3002\u663E\u793A\u5168\u90E8\u8DEF\u5F84`],
+    [/^Source: (.*)$/, (m) => `\u6765\u6E90\uFF1A${m[1]}`],
+    [/^Remove (.*)$/, (m) => `\u79FB\u9664 ${m[1]}`],
+    [/^Design system: (.*)$/, (m) => `\u8BBE\u8BA1\u7CFB\u7EDF\uFF1A${m[1]}`],
+    [/^Show the design sessions in (.*)$/, (m) => `\u663E\u793A\u201C${m[1]}\u201D\u4E2D\u7684\u8BBE\u8BA1\u4F1A\u8BDD`],
+    [/^Open the (.*) preview$/, (m) => `\u6253\u5F00\u201C${m[1]}\u201D\u7684\u9884\u89C8`],
+    [/^Open the design chat (.*) in (.*)$/, (m) => `\u5728\u201C${m[2]}\u201D\u4E2D\u6253\u5F00\u8BBE\u8BA1\u4F1A\u8BDD\u201C${m[1]}\u201D`]
+  ];
+  var current = "en";
+  var applyHostLocale = (locale) => {
+    const value = (locale ?? "").toLowerCase().replace(/_/g, "-");
+    const next = value.startsWith("zh") ? "zh" : "en";
+    if (next === current) return false;
+    current = next;
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = next === "zh" ? "zh-CN" : "en";
+      document.documentElement.dir = "ltr";
+    }
+    return true;
+  };
+  var translate = (text) => {
+    if (current === "en") return text;
+    if (Object.prototype.hasOwnProperty.call(zh, text)) return zh[text] ?? text;
+    for (const [pattern, render] of patterns) {
+      const found = text.match(pattern);
+      if (found) return render(found);
+    }
+    return text;
+  };
 
-  // node_modules/@openchamber/sdk/dist/workspace.js
+  // node_modules/@aiworker/sdk/dist/api-version.js
+  var AIWORKER_SDK_CHANNEL = "aiworker.sdk";
+  var AIWORKER_SDK_API_VERSION = 1;
+
+  // node_modules/@aiworker/sdk/dist/workspace.js
   var GUEST_STORAGE_KEY_MAX = 128;
   var GUEST_STORAGE_VALUE_BYTES = 65536;
 
-  // node_modules/@openchamber/sdk/dist/shells.js
+  // node_modules/@aiworker/sdk/dist/shells.js
   var GUEST_SHELL_ID_MAX = 128;
   var GUEST_SHELL_OUTPUT_TAIL_MAX = 65536;
 
-  // node_modules/@openchamber/sdk/dist/status-controls.js
+  // node_modules/@aiworker/sdk/dist/microphone.js
+  var GUEST_MICROPHONE_SAMPLE_RATE_MIN = 8e3;
+  var GUEST_MICROPHONE_SAMPLE_RATE_MAX = 192e3;
+  var GUEST_MICROPHONE_OPEN_TIMEOUT_MS = 12e4;
+  var createSampleQueue = (capacity) => {
+    const chunks = [];
+    let offset = 0;
+    let queued = 0;
+    return {
+      push: (samples) => {
+        chunks.push(samples);
+        queued += samples.length;
+        while (queued - offset > capacity && chunks.length > 1) {
+          const dropped = chunks.shift();
+          queued -= dropped?.length ?? 0;
+          offset = 0;
+        }
+      },
+      pull: (out) => {
+        let written = 0;
+        while (written < out.length && chunks.length > 0) {
+          const head = chunks[0];
+          const count = Math.min(out.length - written, head.length - offset);
+          out.set(head.subarray(offset, offset + count), written);
+          written += count;
+          offset += count;
+          if (offset >= head.length) {
+            chunks.shift();
+            queued -= head.length;
+            offset = 0;
+          }
+        }
+        out.fill(0, written);
+      },
+      clear: () => {
+        chunks.length = 0;
+        offset = 0;
+        queued = 0;
+      },
+      get size() {
+        return queued - offset;
+      }
+    };
+  };
+
+  // node_modules/@aiworker/sdk/dist/status-controls.js
   var GUEST_STATUS_CONTROLS_MAX = 4;
   var GUEST_STATUS_CONTROL_ID = /^[a-z][a-z0-9-]{0,39}$/;
   var GUEST_STATUS_CONTROL_LABEL_MAX = 60;
@@ -410,7 +763,30 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     return true;
   };
 
-  // node_modules/@openchamber/sdk/dist/file-editor.js
+  // node_modules/@aiworker/sdk/dist/manifest.js
+  var GUEST_PROVIDER_LOGO_BYTES_MAX = 1024 * 1024;
+  var TRACKER_URL_TOKENS = ["{id}", "{segment}", "{segments+}"];
+  var TRACKER_URL_TOKEN_SET = new Set(TRACKER_URL_TOKENS);
+
+  // node_modules/@aiworker/sdk/dist/session-events.js
+  var GUEST_SESSION_EVENT_TYPES = [
+    "turn-finished",
+    "turn-failed",
+    "permission-asked",
+    "question-asked",
+    "turn-started",
+    "session-created",
+    "session-archived",
+    "session-deleted"
+  ];
+  var SESSION_EVENTS_IDLE_MS = 10 * 6e4;
+  var EVENT_TYPES = new Set(GUEST_SESSION_EVENT_TYPES);
+
+  // node_modules/@aiworker/sdk/dist/service-host.js
+  var SERVICE_SCHEDULE_IDLE_MS = 10 * 6e4;
+  var MENTIONS_IDLE_MS = 10 * 6e4;
+
+  // node_modules/@aiworker/sdk/dist/file-editor.js
   var GUEST_FILE_EDITOR_CONTENT_MAX = 2e7;
   var GUEST_FILE_EDITOR_VERSION_MAX = 256;
   var fileEditorPayloadSize = (value) => "bytes" in value ? value.bytes.byteLength : value.content.length;
@@ -429,7 +805,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     return true;
   };
 
-  // node_modules/@openchamber/sdk/dist/popover.js
+  // node_modules/@aiworker/sdk/dist/popover.js
   var GUEST_POPOVER_ID = /^[A-Za-z0-9_-]{1,80}$/;
   var GUEST_POPOVER_COORDINATE_MAX = 1e5;
   var GUEST_POPOVER_WIDTH_MIN = 160;
@@ -472,12 +848,25 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     }
   };
 
-  // node_modules/@openchamber/sdk/dist/contract.js
+  // node_modules/@aiworker/sdk/dist/navigation.js
+  var GUEST_COMMIT_SHA = /^[0-9a-f]{7,64}$/i;
+  var isGuestCommitSha = (value) => GUEST_COMMIT_SHA.test(value);
+  var GUEST_WALKTHROUGH_BASE_MAX = 255;
+  var guestNavigationCalls = (request, nextId2, refuse) => ({
+    openCommit: (sha) => isGuestCommitSha(sha) ? request({ channel: AIWORKER_SDK_CHANNEL, v: AIWORKER_SDK_API_VERSION, type: "open-commit", id: nextId2(), payload: { sha } }) : refuse("Commit id must be 7 to 64 hex characters."),
+    openWalkthrough: ({ base }) => {
+      const trimmed = base.trim();
+      if (!trimmed || trimmed.length > GUEST_WALKTHROUGH_BASE_MAX)
+        return refuse(`Base must contain 1 to ${GUEST_WALKTHROUGH_BASE_MAX} characters.`);
+      return request({ channel: AIWORKER_SDK_CHANNEL, v: AIWORKER_SDK_API_VERSION, type: "open-walkthrough", id: nextId2(), payload: { base: trimmed } });
+    }
+  });
+
+  // node_modules/@aiworker/sdk/dist/contract.js
+  var GUEST_BLOCK_ANSWER_MAX = 2e3;
   var GUEST_FILE_STAT_KINDS = ["file", "directory", "other", "missing"];
   var isStartSessionResult = (value) => Boolean(value && "sessionId" in value);
   var isPromptResult = (value) => Boolean(value && "sent" in value && !("sessionId" in value));
-  var GUEST_COMMIT_SHA = /^[0-9a-f]{7,64}$/i;
-  var isGuestCommitSha = (value) => GUEST_COMMIT_SHA.test(value);
   var GUEST_TOAST_MAX = 500;
   var GUEST_CLIPBOARD_TEXT_MAX = 32e3;
   var GUEST_COMPOSE_TEXT_MAX = 16e3;
@@ -495,7 +884,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
   var GUEST_GENERATE_PROMPT_MAX = 64e3;
   var GUEST_GENERATE_SYSTEM_MAX = 8e3;
   var GUEST_GENERATE_OUTPUT_TOKENS_MAX = 4e3;
-  var GUEST_GENERATE_TIMEOUT_MS = 9e4;
+  var GUEST_GENERATE_TIMEOUT_MS = 96e4;
+  var GUEST_GENERATE_LATE_KEEP_MS = 60 * 6e4;
   var GUEST_BADGE_MAX = 999;
   var GUEST_FRAME_HEIGHT_MAX = 1e4;
   var GUEST_RESOLVE_ERROR_MAX = 500;
@@ -509,6 +899,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     "NO_INTEGRATION",
     "NO_SERVICE",
     "SERVICE_FAILED",
+    "REQUEST_FAILED",
+    "RESPONSE_TOO_LARGE",
     "NO_SESSION",
     "SESSION_BUSY",
     "NOT_GRANTED",
@@ -635,11 +1027,15 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     "item",
     "resolve",
     "action",
+    "service-event",
     "status-control-event",
     "popover-closed",
     "file-open",
     "file-snapshot",
-    "file-saved"
+    "file-saved",
+    "generate-late",
+    "microphone-audio",
+    "microphone-ended"
   ]);
   var asWireRecord = (data) => Object(data) === data ? data : null;
   var isNonEmptyString = (value) => String(value) === value && value.length > 0;
@@ -648,8 +1044,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       return null;
     if (wire.ok === true) {
       const message = {
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "result",
         id: wire.id,
         ok: true
@@ -661,8 +1057,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     }
     if (wire.ok === false && isNonEmptyString(wire.error)) {
       return {
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "result",
         id: wire.id,
         ok: false,
@@ -674,7 +1070,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
   };
   var readHostMessage = (data) => {
     const wire = asWireRecord(data);
-    if (!wire || wire.channel !== OPENCHAMBER_SDK_CHANNEL || wire.v !== OPENCHAMBER_SDK_API_VERSION)
+    if (!wire || wire.channel !== AIWORKER_SDK_CHANNEL || wire.v !== AIWORKER_SDK_API_VERSION)
       return null;
     if (wire.type === "result")
       return readResultMessage(wire);
@@ -683,7 +1079,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     return wire;
   };
 
-  // node_modules/@openchamber/sdk/dist/host.js
+  // node_modules/@aiworker/sdk/dist/host.js
   var isKeyEvent = (event) => "key" in event && "metaKey" in event && "ctrlKey" in event;
   var isSaveShortcut = (event) => (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s";
   var HostRequestError = class extends Error {
@@ -722,8 +1118,12 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     const connectionListeners = /* @__PURE__ */ new Set();
     const settingsListeners = /* @__PURE__ */ new Set();
     const itemListeners = /* @__PURE__ */ new Set();
+    const blockListeners = /* @__PURE__ */ new Set();
+    const serviceEventListeners = /* @__PURE__ */ new Set();
     const statusControlListeners = /* @__PURE__ */ new Set();
     const popoverClosedListeners = /* @__PURE__ */ new Set();
+    const lateGenerateListeners = /* @__PURE__ */ new Set();
+    const unclaimedLateGenerate = [];
     let resolveHandler = null;
     let actionHandler = null;
     const fileOpenListeners = /* @__PURE__ */ new Set();
@@ -741,6 +1141,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     let popoverPointerActive = false;
     let popoverFocusActive = false;
     let popoverActivityReported = null;
+    let microphone = null;
     const lifecycleFromSession = (session) => {
       if (!session)
         return null;
@@ -751,6 +1152,11 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     };
     const post = (message) => {
       target.parent.postMessage(message, "*");
+    };
+    const listenForLateGenerate = () => {
+      if (disposed || target.parent === target || lateGenerateListeners.size === 0 || lastReady?.features?.lateGenerateResults !== true)
+        return;
+      post({ channel: AIWORKER_SDK_CHANNEL, v: AIWORKER_SDK_API_VERSION, type: "generate-late-listen" });
     };
     const emit = (listeners, value) => {
       for (const listener of listeners) {
@@ -781,6 +1187,19 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
           emit([listener], message.payload.snapshot);
         return;
       }
+      if (message.type === "microphone-audio") {
+        microphone?.queue.push(message.payload.samples);
+        return;
+      }
+      if (message.type === "microphone-ended") {
+        const open = microphone;
+        if (!open)
+          return;
+        microphone = null;
+        open.release();
+        emit(open.endedListeners, message.payload.reason);
+        return;
+      }
       if (message.type === "ready") {
         lastReady = message.payload;
         lastLifecycle = lifecycleFromSession(message.payload.session);
@@ -793,6 +1212,20 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         emit(connectionListeners, message.payload.connection);
         emit(settingsListeners, message.payload.settings);
         emit(itemListeners, message.payload.item);
+        if (message.payload.block)
+          emit(blockListeners, message.payload.block);
+        listenForLateGenerate();
+        return;
+      }
+      if (message.type === "service-event") {
+        emit(serviceEventListeners, message.payload);
+        return;
+      }
+      if (message.type === "generate-late") {
+        if (lateGenerateListeners.size === 0)
+          unclaimedLateGenerate.push(message.payload);
+        else
+          emit(lateGenerateListeners, message.payload);
         return;
       }
       if (message.type === "directory") {
@@ -852,8 +1285,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         const answer = (payload) => {
           if (!disposed)
             post({
-              channel: OPENCHAMBER_SDK_CHANNEL,
-              v: OPENCHAMBER_SDK_API_VERSION,
+              channel: AIWORKER_SDK_CHANNEL,
+              v: AIWORKER_SDK_API_VERSION,
               type: "action-result",
               id: message.id,
               payload
@@ -886,8 +1319,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         const answer = (payload) => {
           if (!disposed)
             post({
-              channel: OPENCHAMBER_SDK_CHANNEL,
-              v: OPENCHAMBER_SDK_API_VERSION,
+              channel: AIWORKER_SDK_CHANNEL,
+              v: AIWORKER_SDK_API_VERSION,
               type: "file-snapshot-result",
               id: message.id,
               payload
@@ -915,8 +1348,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       if (message.type === "resolve") {
         const answer = (payload) => {
           post({
-            channel: OPENCHAMBER_SDK_CHANNEL,
-            v: OPENCHAMBER_SDK_API_VERSION,
+            channel: AIWORKER_SDK_CHANNEL,
+            v: AIWORKER_SDK_API_VERSION,
             type: "resolve-result",
             id: message.id,
             payload
@@ -946,8 +1379,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     };
     target.addEventListener("message", onMessage);
     post({
-      channel: OPENCHAMBER_SDK_CHANNEL,
-      v: OPENCHAMBER_SDK_API_VERSION,
+      channel: AIWORKER_SDK_CHANNEL,
+      v: AIWORKER_SDK_API_VERSION,
       type: "hello"
     });
     const send = (message, timeoutMs = requestTimeoutMs) => {
@@ -964,12 +1397,82 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       });
     };
     const request = (message) => send(message).then(() => void 0);
-    const envelope = { channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION };
+    const envelope = { channel: AIWORKER_SDK_CHANNEL, v: AIWORKER_SDK_API_VERSION };
     const notify = (message) => {
       if (!disposed && target.parent !== target)
         post(message);
     };
     const requestFileSave = () => notify({ ...envelope, type: "file-save" });
+    const postMicrophoneClose = () => {
+      if (!disposed && target.parent !== target)
+        post({ ...envelope, type: "microphone-close", id: nextId(ids) });
+    };
+    const openMicrophone = async () => {
+      if (microphone)
+        throw new HostRequestError("HOST_REJECTED", "The microphone is already open in this frame.");
+      if (lastReady?.features?.microphone !== true) {
+        throw new HostRequestError("UNSUPPORTED", "This AiWorker cannot share the microphone with extensions.");
+      }
+      const AudioContextCtor = globalThis.AudioContext;
+      if (typeof AudioContextCtor !== "function")
+        throw new HostRequestError("UNSUPPORTED", "This frame has no Web Audio.");
+      const context = new AudioContextCtor();
+      if (context.sampleRate < GUEST_MICROPHONE_SAMPLE_RATE_MIN || context.sampleRate > GUEST_MICROPHONE_SAMPLE_RATE_MAX) {
+        void context.close().catch(() => void 0);
+        throw new HostRequestError("UNSUPPORTED", `Audio at ${context.sampleRate} Hz is not supported.`);
+      }
+      const resumed = context.state === "suspended" ? context.resume().catch(() => void 0) : void 0;
+      const queue = createSampleQueue(Math.round(context.sampleRate / 4));
+      const processor = context.createScriptProcessor(1024, 1, 1);
+      processor.onaudioprocess = (event) => queue.pull(event.outputBuffer.getChannelData(0));
+      const destination = context.createMediaStreamDestination();
+      processor.connect(destination);
+      const endedListeners = /* @__PURE__ */ new Set();
+      const open = {
+        queue,
+        endedListeners,
+        release: () => {
+          processor.onaudioprocess = null;
+          processor.disconnect();
+          queue.clear();
+          for (const track of destination.stream.getTracks())
+            track.stop();
+          void context.close().catch(() => void 0);
+        }
+      };
+      microphone = open;
+      try {
+        const result = await send({ ...envelope, type: "microphone-open", id: nextId(ids), payload: { sampleRate: context.sampleRate } }, GUEST_MICROPHONE_OPEN_TIMEOUT_MS);
+        if (!result || !("opened" in result) || result.opened !== true) {
+          throw new HostRequestError("HOST_REJECTED", "Host did not open the microphone.");
+        }
+        await resumed;
+        if (microphone !== open)
+          throw new HostRequestError("DISCONNECTED", "The microphone closed while it was opening.");
+      } catch (error) {
+        if (microphone === open)
+          microphone = null;
+        open.release();
+        postMicrophoneClose();
+        throw error;
+      }
+      return {
+        stream: destination.stream,
+        close: () => {
+          if (microphone !== open)
+            return;
+          microphone = null;
+          open.release();
+          postMicrophoneClose();
+        },
+        onEnded: (listener) => {
+          endedListeners.add(listener);
+          return () => {
+            endedListeners.delete(listener);
+          };
+        }
+      };
+    };
     const onSaveShortcut = (event) => {
       if (!isKeyEvent(event) || !isSaveShortcut(event))
         return;
@@ -1252,6 +1755,20 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
           itemListeners.delete(listener);
         };
       },
+      onBlock: (listener) => {
+        blockListeners.add(listener);
+        if (lastReady?.block)
+          listener(lastReady.block);
+        return () => {
+          blockListeners.delete(listener);
+        };
+      },
+      onServiceEvent: (listener) => {
+        serviceEventListeners.add(listener);
+        return () => {
+          serviceEventListeners.delete(listener);
+        };
+      },
       onStatusControl: (listener) => {
         statusControlListeners.add(listener);
         return () => {
@@ -1300,51 +1817,52 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
           return Promise.reject(new HostRequestError("HOST_REJECTED", `Toast copy text must contain 1 to ${GUEST_CLIPBOARD_TEXT_MAX} characters.`));
         }
         return request({
-          channel: OPENCHAMBER_SDK_CHANNEL,
-          v: OPENCHAMBER_SDK_API_VERSION,
+          channel: AIWORKER_SDK_CHANNEL,
+          v: AIWORKER_SDK_API_VERSION,
           type: "toast",
           id: nextId(ids),
           payload: { ...payload, message }
         });
       },
       openUrl: (url) => request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "open-url",
         id: nextId(ids),
         payload: { url }
       }),
-      openCommit: (sha) => isGuestCommitSha(sha) ? request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
-        type: "open-commit",
+      ...guestNavigationCalls(request, () => nextId(ids), (message) => Promise.reject(new HostRequestError("HOST_REJECTED", message))),
+      answerBlock: (text) => request({
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
+        type: "block-answer",
         id: nextId(ids),
-        payload: { sha }
-      }) : Promise.reject(new HostRequestError("HOST_REJECTED", "Commit id must be 7 to 64 hex characters.")),
+        payload: { text: text.trim().slice(0, GUEST_BLOCK_ANSWER_MAX) }
+      }),
       openSurface: (surfaceId) => request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "open-surface",
         id: nextId(ids),
         payload: { surfaceId }
       }),
       writeClipboard: (text) => request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "clipboard-write",
         id: nextId(ids),
         payload: { text }
       }),
       compose: (payload) => request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "compose",
         id: nextId(ids),
         payload
       }),
       attach: (payload) => request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "attach",
         id: nextId(ids),
         payload: clampAttachRequest(payload)
@@ -1364,8 +1882,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
           }
         }
         const result = await send({
-          channel: OPENCHAMBER_SDK_CHANNEL,
-          v: OPENCHAMBER_SDK_API_VERSION,
+          channel: AIWORKER_SDK_CHANNEL,
+          v: AIWORKER_SDK_API_VERSION,
           type: "start-session",
           id: nextId(ids),
           payload: clampStartSessionRequest(payload)
@@ -1376,8 +1894,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         return result;
       },
       prompt: (payload) => send({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "prompt",
         id: nextId(ids),
         payload: clampPromptRequest(payload)
@@ -1388,33 +1906,33 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         return result;
       }),
       sessionLink: (payload) => request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "session-link",
         id: nextId(ids),
         payload: clampAttachRequest(payload)
       }),
       close: () => request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "close",
         id: nextId(ids)
       }),
       oauthStart: () => request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "oauth-start",
         id: nextId(ids)
       }),
       oauthDisconnect: () => request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "oauth-disconnect",
         id: nextId(ids)
       }),
       request: (payload) => (isGuestRequestPath(payload.path) ? send({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "request",
         id: nextId(ids),
         payload
@@ -1425,8 +1943,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         return result;
       }),
       serviceRequest: (payload) => (isGuestRequestPath(payload.path) ? send({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "service-request",
         id: nextId(ids),
         payload
@@ -1437,8 +1955,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         return result;
       }),
       serviceStatus: () => send({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "service-status",
         id: nextId(ids)
       }).then((result) => {
@@ -1448,8 +1966,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         return result;
       }),
       readFile: (path) => (isGuestFilePath(path) ? send({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "file-read",
         id: nextId(ids),
         payload: { path }
@@ -1467,8 +1985,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
           return Promise.reject(new HostRequestError("FILE_TOO_LARGE", `Content is over ${GUEST_FILE_CONTENT_MAX} characters.`));
         }
         return send({
-          channel: OPENCHAMBER_SDK_CHANNEL,
-          v: OPENCHAMBER_SDK_API_VERSION,
+          channel: AIWORKER_SDK_CHANNEL,
+          v: AIWORKER_SDK_API_VERSION,
           type: "file-write",
           id: nextId(ids),
           payload: { path, content }
@@ -1480,8 +1998,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         });
       },
       listDir: (path) => (isGuestFilePath(path) ? send({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "file-list",
         id: nextId(ids),
         payload: { path }
@@ -1492,8 +2010,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         return result;
       }),
       stat: (path) => (isGuestFilePath(path) ? send({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "file-stat",
         id: nextId(ids),
         payload: { path }
@@ -1522,8 +2040,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         if (maxOutputTokens !== void 0)
           payload.maxOutputTokens = maxOutputTokens;
         return send({
-          channel: OPENCHAMBER_SDK_CHANNEL,
-          v: OPENCHAMBER_SDK_API_VERSION,
+          channel: AIWORKER_SDK_CHANNEL,
+          v: AIWORKER_SDK_API_VERSION,
           type: "generate",
           id: nextId(ids),
           payload
@@ -1534,16 +2052,26 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
           return result;
         });
       },
+      onLateGenerateResult: (listener) => {
+        lateGenerateListeners.add(listener);
+        for (const result of unclaimedLateGenerate.splice(0))
+          emit([listener], result);
+        listenForLateGenerate();
+        return () => {
+          lateGenerateListeners.delete(listener);
+        };
+      },
+      openMicrophone,
       setBadge: (count) => request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "badge",
         id: nextId(ids),
         payload: { count: clampBadgeCount(count) }
       }),
       setHeight: (height) => request({
-        channel: OPENCHAMBER_SDK_CHANNEL,
-        v: OPENCHAMBER_SDK_API_VERSION,
+        channel: AIWORKER_SDK_CHANNEL,
+        v: AIWORKER_SDK_API_VERSION,
         type: "resize",
         id: nextId(ids),
         payload: { height: clampFrameHeight(height) }
@@ -1585,6 +2113,11 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
           post({ ...envelope, type: "shells-unsubscribe", id: nextId(ids), payload: { subscriptionId } });
         }
         shellsListeners.clear();
+        if (microphone) {
+          postMicrophoneClose();
+          microphone.release();
+          microphone = null;
+        }
         disposed = true;
         resolveHandler = null;
         actionHandler = null;
@@ -1612,29 +2145,39 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
         connectionListeners.clear();
         settingsListeners.clear();
         itemListeners.clear();
+        blockListeners.clear();
+        serviceEventListeners.clear();
         statusControlListeners.clear();
         popoverClosedListeners.clear();
+        lateGenerateListeners.clear();
+        unclaimedLateGenerate.length = 0;
       }
     };
   };
 
-  // node_modules/@openchamber/sdk/dist/service-providers.js
+  // node_modules/@aiworker/sdk/dist/service-providers.js
   var BROWSER_CONTROL_ACTIONS = [
     "browser.open",
     "browser.snapshot",
     "browser.click",
     "browser.type",
+    "browser.select",
     "browser.scroll",
     "browser.back",
     "browser.forward",
     "browser.inspect",
     "browser.capture",
-    "browser.resize"
+    "browser.resize",
+    "browser.close"
   ];
   var BROWSER_PROVIDER_IDLE_MS = 10 * 6e4;
   var CONTROL_ACTIONS = new Set(BROWSER_CONTROL_ACTIONS);
+  var SOURCE_CONTROL_PROVIDER_IDLE_MS = 10 * 6e4;
+  var NOTIFICATIONS_PROVIDER_IDLE_MS = 10 * 6e4;
+  var TRACKER_PROVIDER_IDLE_MS = 10 * 6e4;
+  var QUOTA_PROVIDER_IDLE_MS = 10 * 6e4;
 
-  // node_modules/@openchamber/sdk/dist/service-surface.js
+  // node_modules/@aiworker/sdk/dist/service-surface.js
   var SURFACE_CONTROLLERS = ["none", "agent", "user"];
   var CONTROLLERS = new Set(SURFACE_CONTROLLERS);
 
@@ -1687,12 +2230,6 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
   }
   function getState() {
     return callService("/state");
-  }
-  function claimPickBridge(token) {
-    return callService("/bridge", void 0, "POST", JSON.stringify(token ? { token } : {}));
-  }
-  function releasePickBridge(token) {
-    return callService("/bridge", void 0, "POST", JSON.stringify({ release: true, token }));
   }
   function focusLive() {
     return callService("/focus", void 0, "POST");
@@ -1758,7 +2295,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     if (snapshot.state !== "ready") return [];
     return snapshot.projects.map((project) => ({ id: project.id, name: project.name, directory: project.directory }));
   }
-  var NEEDS_PROJECT_MESSAGE = "Add this folder to OpenChamber as a project first \u2014 design sessions live in registered projects.";
+  var NEEDS_PROJECT_MESSAGE = "Add this folder to AiWorker as a project first \u2014 design sessions live in registered projects.";
   function pathContains(root, dir) {
     return dir === root || dir.startsWith(`${root}/`);
   }
@@ -3718,10 +4255,10 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       text: input.dropped ? `File reference: ${base} (dropped into Design Studio)` : `File reference: ${input.path}`
     };
   }
-  function popoverStep(current, count, delta) {
+  function popoverStep(current2, count, delta) {
     if (count <= 0) return -1;
-    if (current < 0) return delta > 0 ? 0 : count - 1;
-    return (current + delta + count) % count;
+    if (current2 < 0) return delta > 0 ? 0 : count - 1;
+    return (current2 + delta + count) % count;
   }
   function seedModeValue(type, brief) {
     return { on: true, type, brief: brief.slice(0, 2e3) };
@@ -3989,7 +4526,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     if (!referenceLiveEl) return;
     referenceLiveEl.textContent = "";
     queueMicrotask(() => {
-      if (referenceLiveEl) referenceLiveEl.textContent = message;
+      if (referenceLiveEl) referenceLiveEl.textContent = translate(message);
     });
   }
   function cancelReferenceValidation() {
@@ -4008,21 +4545,25 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
   function q(tag, cls, text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
-    if (text) node.textContent = text;
+    if (text) node.textContent = translate(text);
     return node;
   }
   function option(value, label) {
     const node = q("option");
     node.value = value;
-    node.textContent = label;
+    node.textContent = translate(label);
     return node;
   }
   var lastStatus = "";
   function setStatus(message, kind = "info") {
+    const localized = translate(message);
     if (kind === "info") return;
-    if (message === lastStatus) return;
-    lastStatus = message;
-    void host.toast({ kind: kind === "error" ? "error" : "info", message });
+    if (localized === lastStatus) return;
+    lastStatus = localized;
+    void toast({ kind: kind === "error" ? "error" : "info", message: localized });
+  }
+  function toast(options) {
+    return host.toast({ ...options, message: translate(options.message) });
   }
   function lastUrlKey(dir) {
     return dir ? `lastUrl/${dir}` : null;
@@ -4127,14 +4668,14 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     const parsed = parseDesignArgs(args);
     if (!parsed.on) {
       await toggleMode(false);
-      await host.toast({ kind: "info", message: "Design Mode is off." });
+      await toast({ kind: "info", message: "Design Mode is off." });
       return null;
     }
     if (parsed.brief.trim() !== "") {
       if (pageTarget().kind === "needs-project") {
         state.pageError = NEEDS_PROJECT_MESSAGE;
         rerender();
-        await host.toast({ kind: "error", message: NEEDS_PROJECT_MESSAGE });
+        await toast({ kind: "error", message: NEEDS_PROJECT_MESSAGE });
         return null;
       }
       if (state.directory && !projectReady(state.config)) {
@@ -4169,9 +4710,9 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       });
       if (!result.sessionId || result.sent !== "sent") {
         const failure = "failure" in result ? result.failure : void 0;
-        const message = result.sent === "no-model" ? "The design brief was not sent. Choose a model in OpenChamber, then try again. Your draft is unchanged." : `The design brief was not sent (${result.sent}${failure ? `: ${failure}` : ""}). Your draft is unchanged; try again.`;
+        const message = result.sent === "no-model" ? "The design brief was not sent. Choose a model in AiWorker, then try again. Your draft is unchanged." : `The design brief was not sent (${result.sent}${failure ? `: ${failure}` : ""}). Your draft is unchanged; try again.`;
         state.pageError = message;
-        await host.toast({ kind: "error", message });
+        await toast({ kind: "error", message });
         return false;
       }
       if (spec.references !== void 0) {
@@ -4191,7 +4732,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       } catch {
       }
       try {
-        await host.toast({ kind: "success", message: "Design session started \u2014 its controls are in Work Status." });
+        await toast({ kind: "success", message: "Design session started \u2014 its controls are in Work Status." });
       } catch {
       }
       if (state.surface === "page") void loadDesignHome();
@@ -4204,7 +4745,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       state.pageError = message;
-      await host.toast({ kind: "error", message: `Could not start session: ${message}` });
+      await toast({ kind: "error", message: `Could not start session: ${message}` });
       return false;
     } finally {
       state.pageBusy = false;
@@ -4237,10 +4778,10 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       result = { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
     if (!result.ok) {
-      await host.toast({ kind: "error", message: result.error });
+      await toast({ kind: "error", message: result.error });
       return { config: target.config, url: target.config?.url ?? "", scaffolded: false, failed: true, error: result.error };
     }
-    await host.toast({ kind: "success", message: `Project scaffolded at ${result.url}` });
+    await toast({ kind: "success", message: `Project scaffolded at ${result.url}` });
     let config = target.config;
     try {
       config = (await getConfig(target.dir)).config;
@@ -4266,7 +4807,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     if (target.kind === "needs-project") {
       state.pageError = NEEDS_PROJECT_MESSAGE;
       rerender();
-      await host.toast({ kind: "error", message: NEEDS_PROJECT_MESSAGE });
+      await toast({ kind: "error", message: NEEDS_PROJECT_MESSAGE });
       return false;
     }
     state.pageError = "";
@@ -4308,7 +4849,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       if (target.kind === "needs-project") {
         state.pageError = NEEDS_PROJECT_MESSAGE;
         rerender();
-        await host.toast({ kind: "error", message: NEEDS_PROJECT_MESSAGE });
+        await toast({ kind: "error", message: NEEDS_PROJECT_MESSAGE });
         return;
       }
       const prep = await prepareProject(spec, target);
@@ -4329,7 +4870,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       });
     } catch (error) {
       state.pageError = `Could not start session: ${error instanceof Error ? error.message : String(error)}`;
-      await host.toast({ kind: "error", message: state.pageError });
+      await toast({ kind: "error", message: state.pageError });
     } finally {
       state.pageBusy = false;
       rerender();
@@ -4338,54 +4879,10 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
   async function addToChat(pick) {
     try {
       await host.attach(buildAttachPayload(pick, pick.seq, pick.url, pick.pickedAt));
-      await host.toast({ kind: "success", message: "Reference added to the chat composer." });
+      await toast({ kind: "success", message: "Reference added to the chat composer." });
     } catch (error) {
-      await host.toast({ kind: "error", message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
+      await toast({ kind: "error", message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
     }
-  }
-  var bridgeToken = null;
-  var bridgeHeld = false;
-  var delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  async function holdPickBridge() {
-    if (bridgeHeld) return null;
-    bridgeHeld = true;
-    try {
-      while (state.mode.on) {
-        try {
-          const claim = await claimPickBridge(bridgeToken ?? void 0);
-          if (!claim.ok || !claim.token) break;
-          bridgeToken = claim.token;
-          const stateData = await getState();
-          state.url = stateData.url;
-          state.title = stateData.title;
-          state.windowOpen = stateData.windowOpen;
-          if (stateData.lastPick && stateData.pickSeq > state.lastSeq) {
-            state.lastSeq = stateData.pickSeq;
-            await addToChat({ ...stateData.lastPick, seq: stateData.pickSeq, url: stateData.url, pickedAt: /* @__PURE__ */ new Date() });
-          }
-          if (!stateData.windowOpen) break;
-        } catch {
-        }
-        await delay(700);
-      }
-    } finally {
-      bridgeHeld = false;
-      const token = bridgeToken;
-      bridgeToken = null;
-      if (token) void releasePickBridge(token).catch(() => void 0);
-    }
-    return null;
-  }
-  async function resolveOrBridge(request) {
-    const chip = await resolveDesignCommand(request.args);
-    if (!state.mode.on) return chip;
-    if (bridgeHeld) return chip;
-    try {
-      const stateData = await getState();
-      if (stateData.bridgeActive) return chip;
-    } catch {
-    }
-    return holdPickBridge();
   }
   function openStatus(message, kind = "info") {
     setStatus(message, kind);
@@ -4393,7 +4890,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
   async function openProjectWindow(config, dir, notify) {
     const decision = decideProjectOpen(config, dir);
     if (decision.kind === "message") {
-      if (notify) await host.toast({ kind: "error", message: decision.message });
+      if (notify) await toast({ kind: "error", message: decision.message });
       return;
     }
     state.pendingOpen = true;
@@ -4439,7 +4936,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     try {
       const resolved = await resolveOpenUrl();
       if (!resolved) {
-        if (notify) await host.toast({ kind: "error", message: NO_PROJECT_URL_MESSAGE });
+        if (notify) await toast({ kind: "error", message: NO_PROJECT_URL_MESSAGE });
         return;
       }
       await openProjectWindow({ url: resolved.url }, resolved.dir, notify);
@@ -4578,7 +5075,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     if (!serverAnnounceEl) return;
     serverAnnounceEl.textContent = "";
     queueMicrotask(() => {
-      if (serverAnnounceEl) serverAnnounceEl.textContent = message;
+      if (serverAnnounceEl) serverAnnounceEl.textContent = translate(message);
     });
   }
   function focusInside(el2) {
@@ -4655,7 +5152,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       stateClass = "is-stopped";
     }
     serverBtn.classList.add(stateClass);
-    serverBtn.title = state.serverPending ? "Working\u2026" : state.serverError ? "Preview dev server error \u2014 click to retry" : state.serverStatus === null ? "Checking the preview dev server\u2026" : state.serverStatus ? "Stop preview dev server" : "Start preview dev server";
+    serverBtn.title = translate(state.serverPending ? "Working\u2026" : state.serverError ? "Preview dev server error \u2014 click to retry" : state.serverStatus === null ? "Checking the preview dev server\u2026" : state.serverStatus ? "Stop preview dev server" : "Start preview dev server");
     serverBtn.setAttribute("aria-label", serverBtn.title);
     const icon2 = q("span", "ds-server-icon");
     serverBtn.replaceChildren(icon2);
@@ -4995,15 +5492,15 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       sendEl.classList.toggle("ready", ready);
       sendEl.classList.toggle("busy", state.pageBusy);
       sendEl.setAttribute("aria-busy", String(state.pageBusy));
-      sendEl.title = state.pageBusy ? "Starting the design session\u2026" : referencePending ? "Wait for the reference to finish checking" : "Start the design session";
+      sendEl.title = translate(state.pageBusy ? "Starting the design session\u2026" : referencePending ? "Wait for the reference to finish checking" : "Start the design session");
     }
     if (accentFillEl) {
       const progress = Math.min(1, state.prompt.trim().length / 140);
       accentFillEl.style.width = `${6 + progress * 94}%`;
     }
   }
-  function nextOverlayState(current, triggerId) {
-    return current === triggerId ? null : triggerId;
+  function nextOverlayState(current2, triggerId) {
+    return current2 === triggerId ? null : triggerId;
   }
   function currentOverlay() {
     if (state.typeMenuOpen) return "type";
@@ -5098,7 +5595,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
   function renderHero() {
     const hero = q("header", "ds-hero");
     const title = q("h1", "ds-hero-title");
-    title.append(document.createTextNode("Let's create "));
+    title.append(document.createTextNode(translate("Let's create ")));
     title.append(q("span", "ds-hero-type", PAGE_TYPE_LABELS[state.pageType]));
     hero.append(title);
     hero.append(q("p", "ds-hero-sub", "Good work starts here"));
@@ -5129,8 +5626,8 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
       const items = Array.from(options.panel.querySelectorAll(options.optionSelector));
       if (items.length === 0) return;
       event.preventDefault();
-      const current = active2 ? items.indexOf(active2) : -1;
-      const next = items[popoverStep(current, items.length, event.key === "ArrowDown" ? 1 : -1)];
+      const current2 = active2 ? items.indexOf(active2) : -1;
+      const next = items[popoverStep(current2, items.length, event.key === "ArrowDown" ? 1 : -1)];
       next?.focus();
     });
     return anchor;
@@ -5141,7 +5638,7 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     area.rows = 3;
     area.placeholder = "Describe the design you want\u2026";
     area.value = state.prompt;
-    area.setAttribute("aria-label", "Design brief");
+    area.setAttribute("aria-label", translate("Design brief"));
     area.disabled = state.pageBusy;
     area.addEventListener("input", () => {
       state.prompt = area.value;
@@ -5158,10 +5655,10 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     const plus = q("button", "ds-plus ds-menu-trigger");
     plus.dataset.overlayTrigger = "attach";
     plus.append(svgIcon('<path d="M12 5v14"/><path d="M5 12h14"/>'));
-    plus.title = "Add a reference";
-    plus.setAttribute("aria-label", "Add a reference");
+    plus.title = translate("Add a reference");
+    plus.setAttribute("aria-label", translate("Add a reference"));
     plus.disabled = state.pageBusy || pageTarget().kind !== "project";
-    if (pageTarget().kind !== "project") plus.title = "Register or select a project to add references";
+    if (pageTarget().kind !== "project") plus.title = translate("Register or select a project to add references");
     plus.setAttribute("aria-expanded", String(state.attachMenuOpen));
     plus.addEventListener("click", () => toggleMenu("attach"));
     const attachAnchor = anchoredPopover({
@@ -5177,23 +5674,23 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
     designSystem.append(designSystemIcon());
     designSystem.append(q("span", "ds-chip-label", designSystemLabel(state.pageDesignSystemId)));
     designSystem.append(svgIcon('<path d="M6 9l6 6 6-6"/>', 14));
-    designSystem.title = "Choose a design system";
-    designSystem.setAttribute("aria-label", `Design system: ${designSystemLabel(state.pageDesignSystemId)}`);
+    designSystem.title = translate("Choose a design system");
+    designSystem.setAttribute("aria-label", translate(`Design system: ${translate(designSystemLabel(state.pageDesignSystemId))}`));
     designSystem.disabled = state.pageBusy;
     designSystem.addEventListener("click", () => toggleMenu("ds"));
     const chip = q("button", "ds-chip ds-menu-trigger");
     chip.dataset.overlayTrigger = "type";
     chip.append(q("span", "ds-chip-label", PAGE_TYPE_LABELS[state.pageType]));
     chip.append(svgIcon('<path d="M6 9l6 6 6-6"/>', 14));
-    chip.title = "Choose the design type";
-    chip.setAttribute("aria-label", "Choose the design type");
+    chip.title = translate("Choose the design type");
+    chip.setAttribute("aria-label", translate("Choose the design type"));
     chip.disabled = state.pageBusy;
     chip.addEventListener("click", () => toggleMenu("type"));
     const spacer = q("div", "ds-composer-spacer");
     const send = q("button", "ds-send");
     send.append(svgIcon('<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>', 20));
-    send.title = "Start the design session";
-    send.setAttribute("aria-label", "Start the design session");
+    send.title = translate("Start the design session");
+    send.setAttribute("aria-label", translate("Start the design session"));
     send.addEventListener("click", () => {
       if (canSend()) void startNewDesign();
     });
@@ -5235,24 +5732,24 @@ textarea.oc-sdk-input { height: auto; padding: 8px 12px; resize: vertical; }
   }
   function renderReferenceDraft() {
     const list = q("ul", "ds-reference-list");
-    list.setAttribute("aria-label", "References included with this design brief");
+    list.setAttribute("aria-label", translate("References included with this design brief"));
     list.hidden = state.references.length === 0;
     for (const reference of state.references) {
       const item = q("li", "ds-reference-chip");
       item.append(svgIcon(reference.kind === "project" ? '<path d="M3 7h6l2 2h10v11H3z"/>' : '<path d="M14 2H6v20h12V6z"/><path d="M14 2v6h6"/>', 14));
       const details = q("details", "ds-reference-details");
       const summary = q("summary");
-      summary.setAttribute("aria-label", `${reference.path}; source: ${reference.sourceDirectory}. Show full path`);
+      summary.setAttribute("aria-label", translate(`${reference.path}; source: ${reference.sourceDirectory}. Show full path`));
       const label = q("span", "ds-reference-label", referenceDisplayLabel(reference));
-      label.title = `${reference.path}
-Source: ${reference.sourceDirectory}`;
+      label.title = translate(`${reference.path}
+Source: ${reference.sourceDirectory}`);
       summary.append(label);
       details.append(summary, q("span", "ds-reference-path", reference.path), q("span", "ds-reference-source", `Source: ${reference.sourceDirectory}`));
       const remove = q("button", "ds-reference-remove");
       remove.type = "button";
       remove.dataset.referenceId = reference.id;
-      remove.setAttribute("aria-label", `Remove ${reference.path}`);
-      remove.title = `Remove ${reference.path}`;
+      remove.setAttribute("aria-label", translate(`Remove ${reference.path}`));
+      remove.title = translate(`Remove ${reference.path}`);
       remove.disabled = state.pageBusy;
       remove.append(svgIcon('<path d="m6 6 12 12M18 6 6 18"/>', 14));
       remove.addEventListener("click", () => removePageReference(reference.id));
@@ -5276,7 +5773,7 @@ Source: ${reference.sourceDirectory}`;
     const panel = q("div", "ds-ds-panel ds-type-panel");
     const list = q("div", "ds-ds-list ds-type-list");
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", "Design types");
+    list.setAttribute("aria-label", translate("Design types"));
     for (const type of DESIGN_TYPES) {
       const on = type === state.pageType;
       const item = q("button", `ds-menu-item${on ? " on" : ""}`);
@@ -5312,10 +5809,10 @@ Source: ${reference.sourceDirectory}`;
     fidelity.addEventListener("change", () => {
       state.pageFidelity = fidelity.value;
     });
-    row.append(field("Direction", direction), field("Fidelity", fidelity));
+    row.append(field2("Direction", direction), field2("Fidelity", fidelity));
     return row;
   }
-  function field(label, control) {
+  function field2(label, control) {
     const wrap = q("label", "ds-field");
     wrap.append(q("span", "ds-field-label", label), control);
     return wrap;
@@ -5342,15 +5839,15 @@ Source: ${reference.sourceDirectory}`;
     }
     const url = projectHttpUrl(project.config);
     if (!url) {
-      await host.toast({ kind: "error", message: ATTACH_NEEDS_URL });
+      await toast({ kind: "error", message: ATTACH_NEEDS_URL });
       return;
     }
     try {
       const chip = projectReferenceChip({ projectId: project.projectId, dir: project.dir, name: project.name, url });
       await host.attach(chip);
-      await host.toast({ kind: "success", message: "Project reference added to the composer." });
+      await toast({ kind: "success", message: "Project reference added to the composer." });
     } catch (error) {
-      await host.toast({ kind: "error", message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
+      await toast({ kind: "error", message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
     }
   }
   async function attachProjectPath(path) {
@@ -5404,15 +5901,15 @@ Source: ${reference.sourceDirectory}`;
     }
     const url = projectHttpUrl(project.config);
     if (!url) {
-      await host.toast({ kind: "error", message: ATTACH_NEEDS_URL });
+      await toast({ kind: "error", message: ATTACH_NEEDS_URL });
       return;
     }
     try {
       const chip = fileReferenceChip({ path, url });
       await host.attach(chip);
-      await host.toast({ kind: "success", message: "File reference added to the composer." });
+      await toast({ kind: "success", message: "File reference added to the composer." });
     } catch (error) {
-      await host.toast({ kind: "error", message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
+      await toast({ kind: "error", message: `Could not attach: ${error instanceof Error ? error.message : String(error)}` });
     }
   }
   function dragHasFiles(event) {
@@ -5446,7 +5943,7 @@ Source: ${reference.sourceDirectory}`;
     const files = Array.from(event.dataTransfer?.files ?? []);
     if (files.length === 0) return;
     announceReference(DROP_PATH_MESSAGE);
-    await host.toast({ kind: "info", message: DROP_PATH_MESSAGE });
+    await toast({ kind: "info", message: DROP_PATH_MESSAGE });
   }
   function stagePageReference(reference) {
     const duplicate = state.references.some((existing) => existing.kind === reference.kind && existing.path === reference.path);
@@ -5470,7 +5967,7 @@ Source: ${reference.sourceDirectory}`;
     const usable = pageTarget().kind === "project";
     const list = q("div", "ds-ds-list ds-attach-list");
     list.setAttribute("role", "group");
-    list.setAttribute("aria-label", "Add a reference");
+    list.setAttribute("aria-label", translate("Add a reference"));
     const projectHint = usable ? project.dir || project.name : "Register or select a project to add references.";
     list.append(
       attachOption("Reference the project", projectHint, !usable || referencePending || state.pageBusy, () => {
@@ -5500,7 +5997,7 @@ Source: ${reference.sourceDirectory}`;
       const add = q("button", "ds-attach-paste-add", "Add");
       add.type = "submit";
       add.disabled = referencePending || state.pageBusy || !attachPathDraft.trim();
-      add.textContent = referencePending ? "Checking\u2026" : "Add";
+      add.textContent = translate(referencePending ? "Checking\u2026" : "Add");
       form.append(label, add);
       form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -5517,7 +6014,7 @@ Source: ${reference.sourceDirectory}`;
         if (!input.value.trim() && input.value.length > 0) {
           referenceError = "Paste a project-relative or full file path.";
           input.setAttribute("aria-invalid", "true");
-          feedback.textContent = referenceError;
+          feedback.textContent = translate(referenceError);
           feedback.classList.add("error");
         }
       });
@@ -5577,17 +6074,17 @@ Source: ${reference.sourceDirectory}`;
     const search = q("input", "ds-ds-search");
     search.type = "search";
     search.placeholder = "Search design systems";
-    search.setAttribute("aria-label", "Search design systems");
+    search.setAttribute("aria-label", translate("Search design systems"));
     search.value = dsQuery;
     const create = q("button", "ds-ds-create", "+ Create");
-    create.title = "Custom design systems are not available yet";
-    create.setAttribute("aria-label", "Create a design system");
+    create.title = translate("Custom design systems are not available yet");
+    create.setAttribute("aria-label", translate("Create a design system"));
     create.disabled = true;
     toolbar.append(search, create);
     const body = q("div", "ds-ds-body");
     const list = q("div", "ds-ds-list");
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", "Design systems");
+    list.setAttribute("aria-label", translate("Design systems"));
     const detail = q("div", "ds-ds-detail");
     body.append(list, detail);
     const actions = q("div", "ds-ds-foot");
@@ -5662,7 +6159,7 @@ Source: ${reference.sourceDirectory}`;
     trigger.append(q("span", "ds-dir-label", "Working directory"));
     trigger.append(q("span", "ds-dir-value", currentDirLabel()));
     trigger.append(svgIcon('<path d="M6 9l6 6 6-6"/>', 16));
-    trigger.setAttribute("aria-label", "Choose the working directory");
+    trigger.setAttribute("aria-label", translate("Choose the working directory"));
     trigger.addEventListener("click", () => toggleMenu("dir"));
     row.append(trigger);
     const view = state.projects;
@@ -5770,7 +6267,7 @@ Source: ${reference.sourceDirectory}`;
     head.append(q("div", "ds-section-label", "Your design work"));
     if (state.projectFilter) {
       const showAll = q("button", "ds-section-reset", "Show all");
-      showAll.title = "Show every design project and chat";
+      showAll.title = translate("Show every design project and chat");
       showAll.addEventListener("click", () => {
         state.projectFilter = null;
         rerender();
@@ -5808,7 +6305,7 @@ Source: ${reference.sourceDirectory}`;
     const ready = projectReady(row.config);
     const item = q("div", "ds-list-row");
     const open = q("button", "ds-list-open");
-    open.setAttribute("aria-label", `Show the design sessions in ${row.name}`);
+    open.setAttribute("aria-label", translate(`Show the design sessions in ${row.name}`));
     open.append(rowIcon(PROJECT_ROW_ICON));
     const main2 = q("div", "ds-list-main");
     const titleLine = q("div", "ds-list-title");
@@ -5823,8 +6320,8 @@ Source: ${reference.sourceDirectory}`;
     item.append(open);
     if (ready) {
       const preview = q("button", "ds-list-preview", "Preview");
-      preview.title = `Open the ${row.name} preview`;
-      preview.setAttribute("aria-label", `Open the ${row.name} preview`);
+      preview.title = translate(`Open the ${row.name} preview`);
+      preview.setAttribute("aria-label", translate(`Open the ${row.name} preview`));
       preview.addEventListener("click", () => void previewProject(row));
       item.append(preview);
     }
@@ -5845,7 +6342,7 @@ Source: ${reference.sourceDirectory}`;
   async function previewProject(row) {
     const url = row.config?.url?.trim();
     if (!url) {
-      await host.toast({ kind: "error", message: NO_PROJECT_URL_MESSAGE });
+      await toast({ kind: "error", message: NO_PROJECT_URL_MESSAGE });
       return;
     }
     await openProjectWindow({ url }, row.directory, true);
@@ -5854,7 +6351,7 @@ Source: ${reference.sourceDirectory}`;
     const ready = projectReady(row.config);
     const item = q("div", "ds-list-row");
     const open = q("button", "ds-list-open");
-    open.setAttribute("aria-label", `Open the design chat ${row.title} in ${row.projectName}`);
+    open.setAttribute("aria-label", translate(`Open the design chat ${row.title} in ${row.projectName}`));
     open.append(rowIcon(CHAT_ROW_ICON));
     const main2 = q("div", "ds-list-main");
     const titleLine = q("div", "ds-list-title");
@@ -5873,7 +6370,7 @@ Source: ${reference.sourceDirectory}`;
     try {
       await host.openSession(row.sessionId);
     } catch (error) {
-      await host.toast({ kind: "error", message: `Could not open the design chat: ${error instanceof Error ? error.message : String(error)}` });
+      await toast({ kind: "error", message: `Could not open the design chat: ${error instanceof Error ? error.message : String(error)}` });
       return;
     }
     const url = row.config?.url?.trim();
@@ -5881,7 +6378,7 @@ Source: ${reference.sourceDirectory}`;
   }
   function renderWindowStatus() {
     if (hintEl) {
-      hintEl.textContent = PICK_HINT;
+      hintEl.textContent = translate(PICK_HINT);
       hintEl.classList.toggle("active", pickHintActive(state));
       hintEl.classList.toggle("idle", !pickHintActive(state));
     }
@@ -5890,11 +6387,11 @@ Source: ${reference.sourceDirectory}`;
   function renderSessionStatus() {
     if (!sessionLineEl) return;
     if (!projectReady(state.config)) {
-      sessionLineEl.textContent = NO_PROJECT_CONFIG_MESSAGE;
+      sessionLineEl.textContent = translate(NO_PROJECT_CONFIG_MESSAGE);
       sessionLineEl.classList.add("off");
       return;
     }
-    sessionLineEl.textContent = designSessionStatus({ modeOn: state.mode.on, configUrl: state.config?.url ?? null });
+    sessionLineEl.textContent = translate(designSessionStatus({ modeOn: state.mode.on, configUrl: state.config?.url ?? null }));
     sessionLineEl.classList.toggle("off", !state.mode.on);
   }
   function renderRow() {
@@ -5942,8 +6439,8 @@ Source: ${reference.sourceDirectory}`;
   }
   function renderModeUi() {
     if (modeToggleBtn) {
-      modeToggleBtn.textContent = state.mode.on ? "Design Mode: ON" : "Design Mode: OFF";
-      modeToggleBtn.title = state.mode.on ? "Design Mode is on \u2014 click to turn it off" : "Design Mode is off \u2014 click to turn it on";
+      modeToggleBtn.textContent = translate(state.mode.on ? "Design Mode: ON" : "Design Mode: OFF");
+      modeToggleBtn.title = translate(state.mode.on ? "Design Mode is on \u2014 click to turn it off" : "Design Mode is off \u2014 click to turn it on");
       modeToggleBtn.classList.toggle("on", state.mode.on);
     }
     renderSessionStatus();
@@ -6062,15 +6559,28 @@ Source: ${reference.sourceDirectory}`;
   async function main() {
     const root = document.getElementById("root");
     if (!root) throw new Error("missing #root");
-    host.onResolve((request) => resolveOrBridge(request));
+    host.onResolve((request) => resolveDesignCommand(request.args));
     let started = false;
     host.onReady((context) => {
+      const localeChanged = applyHostLocale(context.locale);
       applyHostReady(context, document.documentElement);
       state.surface = context.surface;
       state.directory = context.directory;
       state.sessionId = context.session?.id ?? null;
       state.resolveAllowed = context.surface === "panel" || context.surface === "page";
-      if (started) return;
+      if (started) {
+        if (localeChanged) {
+          if (state.surface === "panel") {
+            root.replaceChildren();
+            build(root);
+          } else {
+            renderRow();
+            renderModeUi();
+            rerender();
+          }
+        }
+        return;
+      }
       started = true;
       build(root);
       setStatus("Loading\u2026");

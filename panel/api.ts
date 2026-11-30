@@ -7,8 +7,8 @@
 // only opens/navigates it (`/open`), raises it without reloading (`/focus`) and
 // reads its state (`/state`). Picking is a Cmd/Ctrl-click gesture in the live
 // window itself, not a route. There is no rendered surface to size.
-import { connectHost, HostRequestError } from '@openchamber/sdk';
-import type { GuestProjectsSnapshot, GuestSessionRecord, GuestSessionsSnapshot } from '@openchamber/sdk';
+import { connectHost, HostRequestError } from '@aiworker/sdk';
+import type { GuestProjectsSnapshot, GuestSessionRecord, GuestSessionsSnapshot } from '@aiworker/sdk';
 import type { VerifyConfig } from '../shared/verify-types.ts';
 
 export const host = connectHost();
@@ -452,10 +452,10 @@ export function allProjectsFromSnapshot(snapshot: ProjectsSnapshot): RegisteredP
  * project. The composer must not scaffold/start there: a session without a
  * registered `projectId` lands in the frame's own (unregistered) directory,
  * where the chats scan never looks — and scaffolding there once wrote a design
- * project into OpenChamber's own chats folder. Pure copy, shared with a test.
+ * project into AiWorker's own chats folder. Pure copy, shared with a test.
  */
 export const NEEDS_PROJECT_MESSAGE =
-  'Add this folder to OpenChamber as a project first — design sessions live in registered projects.';
+  'Add this folder to AiWorker as a project first — design sessions live in registered projects.';
 
 /**
  * Where a creation flow targets. A `project` target is a REGISTERED project:

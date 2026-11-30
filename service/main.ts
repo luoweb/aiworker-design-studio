@@ -7,9 +7,10 @@
 // when the agent edits a file. Picking is a Cmd/Ctrl-click gesture in the live
 // window (browser.ts's PICK_SCRIPT), not a route.
 //
-// Contract (GUEST_SERVICES.md): bind 127.0.0.1 on OPENCHAMBER_SERVICE_PORT,
-// require `Authorization: Bearer OPENCHAMBER_SERVICE_TOKEN` on every request
-// including /health, and answer GET /health with 200 once ready.
+// Contract (GUEST_SERVICES.md): bind 127.0.0.1 on AIWORKER_SERVICE_PORT,
+// require `Authorization: Bearer AIWORKER_SERVICE_TOKEN` on every request
+// including /health, and answer GET /health with 200 once ready. The legacy
+// OPENCHAMBER_* names are accepted as a fallback for older hosts.
 import http from 'node:http';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -24,13 +25,13 @@ import { handleVerifyRequest } from './verify-routes.ts';
 import { writeHarnessPlugin } from './harness-plugin.ts';
 import { listProjectFiles, resolveReferencePath } from './project-files.ts';
 import { scaffoldProject } from './scaffold.ts';
-import { BROWSER_PROVIDER_PATH } from '@openchamber/sdk';
+import { BROWSER_PROVIDER_PATH } from '@aiworker/sdk';
 
-const PORT = Number(process.env.OPENCHAMBER_SERVICE_PORT ?? 0);
-const TOKEN = process.env.OPENCHAMBER_SERVICE_TOKEN ?? '';
+const PORT = Number(process.env.AIWORKER_SERVICE_PORT ?? process.env.OPENCHAMBER_SERVICE_PORT ?? 0);
+const TOKEN = process.env.AIWORKER_SERVICE_TOKEN ?? process.env.OPENCHAMBER_SERVICE_TOKEN ?? '';
 
 if (!PORT || !TOKEN) {
-  console.error('[design-studio] missing OPENCHAMBER_SERVICE_PORT or OPENCHAMBER_SERVICE_TOKEN');
+  console.error('[design-studio] missing AIWORKER_SERVICE_PORT or AIWORKER_SERVICE_TOKEN');
   process.exit(1);
 }
 

@@ -145,7 +145,7 @@ const shimWindow: WindowShim = {
       // Deferred so `main` finishes registering its listeners before the reply.
       setTimeout(() => {
         const ready = {
-          channel: 'openchamber.sdk', v: 1, type: 'ready',
+          channel: 'aiworker.sdk', v: 1, type: 'ready',
           payload: {
             theme: { mode: 'dark', tokens: THEME_TOKENS },
             locale: 'en-US',

@@ -1,4 +1,4 @@
-// The agent-facing browser provider. The host's `openchamber_web` tool posts
+// The agent-facing browser provider. The host's `aiworker_web` tool posts
 // every `browser.*` action here (BROWSER_PROVIDER_PATH = "/browser-control"),
 // validated and with the same bearer auth as the rest of the service; we answer
 // with the exact `BrowserProviderResult` shapes the in-app view answers with, so
@@ -19,7 +19,7 @@ import {
   BROWSER_CONTROL_ACTIONS,
   BROWSER_VIEWPORT_MODES,
   readBrowserProviderRequest,
-} from '@openchamber/sdk';
+} from '@aiworker/sdk';
 import type {
   BrowserCaptureData,
   BrowserClickData,
@@ -38,7 +38,7 @@ import type {
   BrowserTypeData,
   BrowserViewportMode,
   BrowserViewportSummary,
-} from '@openchamber/sdk';
+} from '@aiworker/sdk';
 
 import { hasAccessibleName, isInteractive } from './gates/probe.ts';
 import type { ProbeElement, ProbeReport, ProviderVerification } from '../shared/verify-types.ts';
@@ -607,6 +607,10 @@ export async function handleBrowserControl(
         return await handleCapture(browser, request.parameters, dir);
       case 'browser.resize':
         return await handleResize(browser, request.parameters, dir);
+      default:
+        return fail(
+          `Unsupported browser action: ${String(request.action)}. Send one of: ${BROWSER_CONTROL_ACTIONS.join(', ')}.`,
+        );
     }
   } catch (error) {
     if (error instanceof ActionError) return fail(error.message);

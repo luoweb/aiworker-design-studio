@@ -96,7 +96,7 @@ test('browser-control returns a verification block and fails G1 on a wide page',
   const context = { directory: project, sessionId: null };
 
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
-    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: TOKEN },
+    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: TOKEN },
     stdio: 'ignore',
   });
 

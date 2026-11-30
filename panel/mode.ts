@@ -10,7 +10,7 @@
 //    composer with the first message.
 //  · per-session mode persisted in host storage, keyed by session id. Starting
 //    a design session seeds it, so the new session opens with the widget ON.
-import type { AttachIssueRequest } from '@openchamber/sdk';
+import type { AttachIssueRequest } from '@aiworker/sdk';
 import { DIRECTIONS, type DirectionId } from './craft.ts';
 import { VERIFY_PROTOCOL } from '../shared/harness-text.ts';
 import { DESIGN_SYSTEMS, type DesignSystemPreset } from '../shared/design-systems.ts';

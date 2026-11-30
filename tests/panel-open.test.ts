@@ -513,7 +513,7 @@ test('resolveDesignTarget refuses a directory no registered project covers', () 
     resolveDesignTarget({ directory: '/p/site', selectedProjectId: null, projects: [], rows: [] }),
     { kind: 'needs-project', dir: '/p/site' },
   );
-  assert.match(NEEDS_PROJECT_MESSAGE, /Add this folder to OpenChamber as a project first/);
+  assert.match(NEEDS_PROJECT_MESSAGE, /Add this folder to AiWorker as a project first/);
 });
 
 test('resolveDesignTarget honours the project picked in the working-directory selector', () => {
@@ -640,7 +640,7 @@ test('Studio composer renders one removable local reference list between textare
   const text = await readFile(new URL('../panel/main.ts', import.meta.url), 'utf8');
   assert.match(text, /box\.append\(area, renderReferenceDraft\(\), bar\)/, 'references belong to this composer, not a detached panel');
   assert.match(text, /q\('ul', 'ds-reference-list'\)/, 'chips use list semantics');
-  assert.match(text, /remove\.setAttribute\('aria-label', `Remove \$\{reference\.path\}`\)/, 'each removal is labelled with its full path');
+  assert.match(text, /remove\.setAttribute\('aria-label', (?:translate\()?`Remove \$\{reference\.path\}`\)?\)/, 'each removal is labelled with its full path');
   assert.match(text, /removePageReference\(reference\.id\)/, 'remove mutates the local draft');
   const style = await readFile(new URL('../panel/styles.css', import.meta.url), 'utf8');
   assert.match(style, /\.ds-reference-list \{[^}]*flex-wrap: wrap/);
@@ -1038,7 +1038,7 @@ test('the not-ready line is the whole section — no control without a config', 
   assert.match(source, /hintEl\.classList\.toggle\('hidden', !ready\)/);
   assert.doesNotMatch(source, /statusFormHost/, 'the removed brief block has no host');
   // The one not-ready line is rendered from the shared constant.
-  assert.match(source, /sessionLineEl\.textContent = NO_PROJECT_CONFIG_MESSAGE/);
+  assert.match(source, /sessionLineEl\.textContent = translate\(NO_PROJECT_CONFIG_MESSAGE\)/);
   // The row's interactive bar — its two controls — is hidden until the project
   // is ready, so nothing is clickable without a config.
   assert.match(source, /bar\.append\(serverBtn, modeToggleBtn\)/);

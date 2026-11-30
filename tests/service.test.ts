@@ -48,7 +48,7 @@ test('service requires the bearer token and reports live-window state', async ()
   );
 
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
-    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: TOKEN },
+    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: TOKEN },
     stdio: 'ignore',
   });
 
@@ -143,7 +143,7 @@ test('service requires the bearer token and reports live-window state', async ()
 test('/open answers ok:false for an unreachable loopback url without opening a window', async () => {
   const port = 46000 + Math.floor(Math.random() * 1500);
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
-    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: TOKEN },
+    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: TOKEN },
     stdio: 'ignore',
   });
 
@@ -172,7 +172,7 @@ test('/close kills an orphan ds-chrome- process the service does not track', { t
   const port = 48000 + Math.floor(Math.random() * 1500);
   const profile = await mkdtemp(path.join(tmpdir(), 'ds-chrome-test-'));
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
-    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: TOKEN },
+    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: TOKEN },
     stdio: 'ignore',
   });
   // A hermetic stand-in for a leftover Chrome: a live process whose command line
@@ -231,7 +231,7 @@ test('POST /scaffold requires the bearer token, validates dir/type, and refuses 
     'utf8',
   );
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
-    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: TOKEN },
+    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: TOKEN },
     stdio: 'ignore',
   });
 
@@ -280,7 +280,7 @@ test('POST /harness writes the generated plugin and is idempotent', async () => 
   const port = 50000 + Math.floor(Math.random() * 1500);
   const project = await mkdtemp(path.join(tmpdir(), 'ds-harness-route-'));
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
-    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: TOKEN },
+    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: TOKEN },
     stdio: 'ignore',
   });
 
@@ -339,7 +339,7 @@ test('POST /files requires the bearer token, validates dir/limit, and lists file
   await mkdir(path.join(project, 'node_modules', 'dep'), { recursive: true });
   await writeFile(path.join(project, 'node_modules', 'dep', 'index.js'), '// dep\n');
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
-    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: TOKEN },
+    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: TOKEN },
     stdio: 'ignore',
   });
 
@@ -390,7 +390,7 @@ test('POST /server/stop requires the bearer token, validates dir, and no-ops an 
   const port = 56000 + Math.floor(Math.random() * 1500);
   const unknown = await mkdtemp(path.join(tmpdir(), 'ds-server-stop-'));
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
-    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: TOKEN },
+    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: TOKEN },
     stdio: 'ignore',
   });
 
@@ -469,7 +469,7 @@ test('POST /server/start uses the configured url, not the request url', { timeou
     decoyHolder.listen(decoyPort, '127.0.0.1', () => resolve());
   });
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
-    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: TOKEN },
+    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: TOKEN },
     stdio: 'ignore',
   });
 
@@ -558,7 +558,7 @@ test('POST /server/start refuses a foreign holder on the configured port', { tim
     holder.listen(devPort, '127.0.0.1', () => resolve());
   });
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
-    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: TOKEN },
+    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: TOKEN },
     stdio: 'ignore',
   });
 

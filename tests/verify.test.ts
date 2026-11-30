@@ -92,7 +92,7 @@ test('POST /verify runs the five-gate matrix and GET /verify/report returns it',
   const port = 48_500 + Math.floor(Math.random() * 1500);
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [path.join(root, 'service', 'main.js')], {
-    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', OPENCHAMBER_SERVICE_PORT: String(port), OPENCHAMBER_SERVICE_TOKEN: TOKEN },
+    env: { ...process.env, DS_KILL_WINDOW_ON_STOP: '1', AIWORKER_SERVICE_PORT: String(port), AIWORKER_SERVICE_TOKEN: TOKEN },
     stdio: 'ignore',
   });
 
