@@ -9,7 +9,9 @@
  *
  * Simplified Chinese and English are bundled. Any other host locale falls back
  * to English. Agent-facing prompt text stays in English — it is data sent to
- * the model, not UI copy.
+ * the model, not UI copy. Host-owned chrome (the extension page menu label and
+ * Settings name) is not translated by the SDK; the page menu label is set in
+ * `package.json` as `contributes.page.title`.
  */
 
 export type Lang = 'en' | 'zh';

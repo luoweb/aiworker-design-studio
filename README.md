@@ -63,8 +63,12 @@ agent's `aiworker_web` browser tool use this extension instead of the desktop
 browser panel, also select **Design Studio** under Settings → AiWorker Tools →
 Browser provider.
 
-The UI follows AiWorker's language: Simplified Chinese and English are bundled;
-other host locales fall back to English. Agent-facing prompt text stays English.
+The UI inside the extension follows AiWorker's language: Simplified Chinese and
+English are bundled; other host locales fall back to English. Agent-facing
+prompt text stays English. AiWorker 2.8.1 does not localize guest-owned chrome,
+so the host menu label comes from `contributes.page.title` and is fixed as
+`设计工作室`; the extension name in Settings and the browser-provider picker
+remains `Design Studio`.
 
 Requirements:
 

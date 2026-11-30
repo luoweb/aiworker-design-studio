@@ -68,7 +68,7 @@ test('declared entries match the shipped files: panel row, page, command and sta
   assert.ok(contributes.capabilities?.includes('prompt'), 'declares the prompt capability');
 
   // The full-screen sidebar page reuses the panel page.
-  assert.deepEqual(contributes.page, { entry: 'panel/index.html', title: 'Design Studio' });
+  assert.deepEqual(contributes.page, { entry: 'panel/index.html', title: '设计工作室' });
 
   // The built bundles must exist: AiWorker never compiles extension code.
   await assert.doesNotReject(readFile(path.join(root, 'panel', 'main.js')));
