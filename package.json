@@ -22,7 +22,7 @@
     "contributes": {
       "panel": {
         "id": "design-studio",
-        "name": "Design Studio",
+        "name": "设计工作室",
         "icon": "icon.svg",
         "entry": "panel/index.html"
       },
